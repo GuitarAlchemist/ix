@@ -89,12 +89,19 @@ fn segment_segment(a0: Point, a1: Point, b0: Point, b1: Point) -> f64 {
         .min(point_segment(b1, a0, a1))
 }
 
-/// The vertex within `tol` of `p`, or a new one. Vertices are found through a grid of cells
+/// The vertex within `tol` of `p`, or a new one. Points are found through a grid of cells
 /// `tol` wide, so a lookup visits nine cells.
+///
+/// A vertex is a group of points that are all within `tol` of each other. A point that is near
+/// two groups, or near only part of one, has no order-free home (the same file with its lines
+/// shuffled would merge differently), so it is refused as ambiguous.
 struct Vertices {
     tol: f64,
     coords: Vec<Point>,
-    grid: HashMap<(i64, i64), Vec<usize>>,
+    /// Every point read, with the vertex it went to.
+    grid: HashMap<(i64, i64), Vec<(Point, usize)>>,
+    /// How many points each vertex holds.
+    size: Vec<usize>,
 }
 
 impl Vertices {
@@ -105,24 +112,36 @@ impl Vertices {
         )
     }
 
-    fn id(&mut self, p: Point) -> usize {
+    /// `Err(vertex ids)` when `p` is near more than one vertex, or near only some of the points of
+    /// one: the ids are the vertices it touches, in increasing order.
+    fn id(&mut self, p: Point) -> Result<usize, Vec<usize>> {
         let (cx, cy) = self.cell(p);
+        let mut near: Vec<usize> = Vec::new();
+        let mut hits: Vec<usize> = Vec::new();
         for x in cx - 1..=cx + 1 {
             for y in cy - 1..=cy + 1 {
-                for &v in self.grid.get(&(x, y)).into_iter().flatten() {
-                    let q = self.coords[v];
+                for &(q, v) in self.grid.get(&(x, y)).into_iter().flatten() {
                     if (q[0] - p[0]).hypot(q[1] - p[1]) <= self.tol {
-                        return v;
+                        near.push(v);
+                        hits.push(v);
                     }
                 }
             }
         }
-        self.coords.push(p);
-        self.grid
-            .entry((cx, cy))
-            .or_default()
-            .push(self.coords.len() - 1);
-        self.coords.len() - 1
+        near.sort_unstable();
+        near.dedup();
+        let v = match near.as_slice() {
+            [] => {
+                self.coords.push(p);
+                self.size.push(0);
+                self.coords.len() - 1
+            }
+            [v] if hits.len() == self.size[*v] => *v,
+            _ => return Err(near),
+        };
+        self.size[v] += 1;
+        self.grid.entry((cx, cy)).or_default().push((p, v));
+        Ok(v)
     }
 }
 
@@ -137,6 +156,7 @@ pub fn read_cp(text: &str, tol: f64) -> Result<CpRead, CpError> {
         tol,
         coords: Vec::new(),
         grid: HashMap::new(),
+        size: Vec::new(),
     };
     let mut edges: Vec<[usize; 2]> = Vec::new();
     let mut assignment = Vec::new();
@@ -179,7 +199,26 @@ pub fn read_cp(text: &str, tol: f64) -> Result<CpRead, CpError> {
         if edges.len() == MAX_LINES {
             return Err(CpError::TooMany { limit: MAX_LINES });
         }
-        let (u, w) = (verts.id([xy[0], xy[1]]), verts.id([xy[2], xy[3]]));
+        let mut end = |p: Point| {
+            verts.id(p).map_err(|near| {
+                bad(
+                    line,
+                    &format!(
+                        "ambiguous merge: the end ({}, {}) is within the tolerance of {} but not \
+                         of all the points of the vertex it would join; the merge would depend \
+                         on the order of the lines",
+                        p[0],
+                        p[1],
+                        if near.len() > 1 {
+                            "several distinct vertices"
+                        } else {
+                            "only part of one vertex"
+                        }
+                    ),
+                )
+            })
+        };
+        let (u, w) = (end([xy[0], xy[1]])?, end([xy[2], xy[3]])?);
         if u == w {
             return Err(CpError::ZeroLength { line });
         }

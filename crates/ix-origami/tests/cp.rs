@@ -10,8 +10,9 @@
 //!   (4 included) flat/aux.
 //!
 //! They agree on 1, 2, 3 and both load every other code as an auxiliary line.
-//! No file from either program is committed (ORIPA is GPL-3.0, Oriedita declares no licence):
-//! the inputs here are written by hand in the same layout as Oriedita's `square.cp` test file.
+//! No sample file or jar from either program is committed (ORIPA is GPL-3.0, Oriedita declares
+//! no licence): the inputs here are written by hand in the same layout as Oriedita's `square.cp`
+//! test file. `tests/cp_editors.rs` reads the exporters' own output for IX-made patterns.
 
 use ix_origami::cp::{read_cp, CpError, MAX_LINES};
 use ix_origami::local::local_theorems;
@@ -111,6 +112,39 @@ fn a_malformed_line_is_refused_with_its_number() {
             Err(CpError::Line { line: l, .. }) => assert_eq!(l, line, "{text:?}"),
             other => panic!("{text:?}: {other:?}"),
         }
+    }
+}
+
+#[test]
+fn an_ambiguous_merge_is_refused_whatever_the_order_of_the_lines() {
+    // Ends at x = 0, 0.9 and 1.8 with tol 1: each neighbour pair is within tol, the outer pair
+    // is not. Merging greedily would give one vertex or two, depending on which line came first.
+    let lines = ["2 0 0 0 5", "3 0.9 0 0.9 -5", "2 1.8 0 1.8 5"];
+    for order in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        let text: String = order.iter().map(|&i| format!("{}\n", lines[i])).collect();
+        match read_cp(&text, 1.0) {
+            Err(CpError::Line { problem, .. }) => {
+                assert!(problem.contains("ambiguous merge"), "{order:?}: {problem}")
+            }
+            other => panic!("{order:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_group_of_ends_all_within_the_tolerance_merges_in_any_order() {
+    let lines = ["2 0 0 0 5", "3 0.5 0 5 -5", "2 0 0.5 5 5"];
+    for order in [[0, 1, 2], [2, 1, 0], [1, 2, 0]] {
+        let text: String = order.iter().map(|&i| format!("{}\n", lines[i])).collect();
+        let r = read_cp(&text, 1.0).unwrap();
+        assert_eq!(r.fold.vertices_coords.len(), 4, "{order:?}");
     }
 }
 
