@@ -118,7 +118,7 @@ impl Vertices {
     /// one: the ids are the vertices it touches, in increasing order.
     fn id(&mut self, p: Point) -> Result<usize, Vec<usize>> {
         let (cx, cy) = self.cell(p);
-        // @ai:assumption every point within `tol` of `p` lies in one of the nine cells around p's: cells are `tol` wide and `read_cp` keeps `p / tol` below 1e15, but no test puts points on a cell border [P:assumed conf:0.7]
+        // @ai:invariant every point within `tol` of `p` lies in one of the nine cells around p's: cells are `tol` wide and `read_cp` keeps `p / tol` below 1e15; tested for ends exactly `tol` apart across one x border and one y border, not for diagonal or large-coordinate borders [T:test conf:0.75 src:tests/cp.rs:ends_exactly_tol_apart_across_a_grid_cell_border_merge_in_any_order]
         let mut near: Vec<usize> = Vec::new();
         let mut hits: Vec<usize> = Vec::new();
         for x in cx - 1..=cx + 1 {

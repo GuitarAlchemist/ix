@@ -338,3 +338,68 @@ fn the_non_clique_chain_is_refused_in_every_order_and_orientation() {
         }
     }
 }
+
+/// Every ordering of `0..n`.
+fn orderings(n: usize) -> Vec<Vec<usize>> {
+    if n == 0 {
+        return vec![Vec::new()];
+    }
+    let mut all = Vec::new();
+    for rest in orderings(n - 1) {
+        for at in 0..=rest.len() {
+            let mut o = rest.clone();
+            o.insert(at, n - 1);
+            all.push(o);
+        }
+    }
+    all
+}
+
+#[test]
+fn ends_exactly_tol_apart_across_a_grid_cell_border_merge_in_any_order() {
+    // With tol = 1e-6, x = 0 and x = 1e-6 sit in neighbouring cells (floor(x / tol) is 0 and 1,
+    // both exact), and the two ends are exactly tol apart, so they are one vertex. The same
+    // holds across the y border at x = 5. The kept end is the lesser one, (0, 0) and (5, 0).
+    let rows = [
+        [2.0, -1.0, 0.0, 0.0, 0.0],
+        [3.0, 1e-6, 0.0, 1.0, 0.0],
+        [2.0, 5.0, -1.0, 5.0, 0.0],
+        [3.0, 5.0, 1e-6, 5.0, 1.0],
+    ];
+    let mut reference: Option<Normalized> = None;
+    for order in orderings(rows.len()) {
+        for flips in 0..16u8 {
+            let text: String = order
+                .iter()
+                .map(|&i| {
+                    let r = rows[i];
+                    let (a, b) = if flips >> i & 1 == 1 {
+                        ([r[3], r[4]], [r[1], r[2]])
+                    } else {
+                        ([r[1], r[2]], [r[3], r[4]])
+                    };
+                    format!(
+                        "{} {:e} {:e} {:e} {:e}\n",
+                        r[0] as u8, a[0], a[1], b[0], b[1]
+                    )
+                })
+                .collect();
+            let r = read_cp(&text, TOL).unwrap_or_else(|e| panic!("{order:?} {flips:04b}: {e}"));
+            let got = normalized(&r.fold);
+            assert_eq!(got.0.len(), 6, "{order:?} {flips:04b}");
+            let has = |p: [f64; 2]| got.0.contains(&[p[0].to_bits(), p[1].to_bits()]);
+            assert!(has([0.0, 0.0]) && has([5.0, 0.0]), "{order:?} {flips:04b}");
+            match &reference {
+                None => reference = Some(got),
+                Some(first) => assert_eq!(&got, first, "{order:?} {flips:04b}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn ends_just_over_tol_apart_across_a_grid_cell_border_stay_two_vertices() {
+    let text = "2 -1 0 0 0\n3 1.0000001e-6 0 1 0\n";
+    let r = read_cp(text, TOL).unwrap();
+    assert_eq!(r.fold.vertices_coords.len(), 4);
+}
