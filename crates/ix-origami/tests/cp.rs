@@ -247,3 +247,94 @@ fn the_folded_state_checks_refuse_a_crease_pattern_without_a_folded_frame() {
         "{problems:?}"
     );
 }
+
+const ORDERS: [[usize; 3]; 6] = [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0],
+];
+
+/// Rows `[code, x1, y1, x2, y2]` written in `order`, with row `i` reversed when bit `i` of
+/// `flips` is set.
+fn text_of(rows: &[[f64; 5]; 3], order: [usize; 3], flips: u8) -> String {
+    order
+        .iter()
+        .map(|&i| {
+            let r = rows[i];
+            let (a, b) = if flips >> i & 1 == 1 {
+                ([r[3], r[4]], [r[1], r[2]])
+            } else {
+                ([r[1], r[2]], [r[3], r[4]])
+            };
+            format!("{} {} {} {} {}\n", r[0] as u8, a[0], a[1], b[0], b[1])
+        })
+        .collect()
+}
+
+type Normalized = (Vec<[u64; 2]>, Vec<([u64; 2], [u64; 2], String)>);
+
+/// The graph with vertex and edge order taken out: sorted coordinates, and each edge as its two
+/// end coordinates (smaller first) with its assignment. Coordinates are compared bit for bit.
+fn normalized(fold: &Fold) -> Normalized {
+    let bits = |p: [f64; 2]| [p[0].to_bits(), p[1].to_bits()];
+    let mut coords: Vec<[u64; 2]> = fold.vertices_coords.iter().map(|&p| bits(p)).collect();
+    coords.sort_unstable();
+    let mut edges: Vec<_> = fold
+        .edges_vertices
+        .iter()
+        .zip(&fold.edges_assignment)
+        .map(|(e, a)| {
+            let p = bits(fold.vertices_coords[e[0]]);
+            let q = bits(fold.vertices_coords[e[1]]);
+            (p.min(q), p.max(q), format!("{a:?}"))
+        })
+        .collect();
+    edges.sort_unstable();
+    (coords, edges)
+}
+
+#[test]
+fn the_kept_coordinates_of_a_vertex_do_not_depend_on_the_order_of_the_lines() {
+    // Rows 1 and 2 meet within tol (y = 0 and 0.75e-6): one vertex. Row 3 lies at y = 1.25e-6,
+    // 1.25e-6 from (0, 0) (clear of tol) but 0.5e-6 from (0, 0.75e-6) (inside tol: not split).
+    // Whether row 3 is accepted must not depend on which end the vertex kept.
+    let rows = [
+        [2.0, 0.0, 0.0, -1.0, 0.0],
+        [3.0, 0.0, 0.00000075, 1.0, 0.0],
+        [2.0, -0.5, 0.00000125, 0.5, 0.00000125],
+    ];
+    let mut reference = None;
+    for order in ORDERS {
+        for flips in 0..8u8 {
+            let text = text_of(&rows, order, flips);
+            let r = read_cp(&text, TOL).unwrap_or_else(|e| panic!("{order:?} {flips:03b}: {e}"));
+            let got = normalized(&r.fold);
+            assert_eq!(got.0.len(), 5, "{order:?} {flips:03b}");
+            match &reference {
+                None => reference = Some(got),
+                Some(first) => assert_eq!(&got, first, "{order:?} {flips:03b}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn the_non_clique_chain_is_refused_in_every_order_and_orientation() {
+    let rows = [
+        [2.0, 0.0, 0.0, 0.0, 5.0],
+        [3.0, 0.9, 0.0, 0.9, -5.0],
+        [2.0, 1.8, 0.0, 1.8, 5.0],
+    ];
+    for order in ORDERS {
+        for flips in 0..8u8 {
+            let text = text_of(&rows, order, flips);
+            assert!(
+                matches!(read_cp(&text, 1.0), Err(CpError::Line { .. })),
+                "{order:?} {flips:03b}"
+            );
+        }
+    }
+}

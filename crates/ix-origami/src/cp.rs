@@ -97,6 +97,8 @@ fn segment_segment(a0: Point, a1: Point, b0: Point, b1: Point) -> f64 {
 /// shuffled would merge differently), so it is refused as ambiguous.
 struct Vertices {
     tol: f64,
+    /// The kept coordinates of each vertex: the least of its points, x then y, by `total_cmp`.
+    /// That choice does not depend on the order the points were read in.
     coords: Vec<Point>,
     /// Every point read, with the vertex it went to.
     grid: HashMap<(i64, i64), Vec<(Point, usize)>>,
@@ -116,6 +118,7 @@ impl Vertices {
     /// one: the ids are the vertices it touches, in increasing order.
     fn id(&mut self, p: Point) -> Result<usize, Vec<usize>> {
         let (cx, cy) = self.cell(p);
+        // @ai:assumption every point within `tol` of `p` lies in one of the nine cells around p's: cells are `tol` wide and `read_cp` keeps `p / tol` below 1e15, but no test puts points on a cell border [P:assumed conf:0.7]
         let mut near: Vec<usize> = Vec::new();
         let mut hits: Vec<usize> = Vec::new();
         for x in cx - 1..=cx + 1 {
@@ -139,6 +142,14 @@ impl Vertices {
             [v] if hits.len() == self.size[*v] => *v,
             _ => return Err(near),
         };
+        // @ai:invariant a vertex keeps the least point it holds, so its coordinates, and every later distance test against them, do not depend on line order [T:test conf:0.9 src:tests/cp.rs:the_kept_coordinates_of_a_vertex_do_not_depend_on_the_order_of_the_lines]
+        if p[0]
+            .total_cmp(&self.coords[v][0])
+            .then(p[1].total_cmp(&self.coords[v][1]))
+            .is_lt()
+        {
+            self.coords[v] = p;
+        }
         self.size[v] += 1;
         self.grid.entry((cx, cy)).or_default().push((p, v));
         Ok(v)
@@ -230,6 +241,7 @@ pub fn read_cp(text: &str, tol: f64) -> Result<CpRead, CpError> {
         return Err(CpError::Empty);
     }
     let xy = &verts.coords;
+    // @ai:invariant two lines on the same pair of vertices are a duplicate, whichever way round each is written [T:test conf:0.9 src:tests/cp.rs:a_segment_given_twice_is_refused]
     let mut seen = HashSet::new();
     for (k, &[u, w]) in edges.iter().enumerate() {
         if !seen.insert((u.min(w), u.max(w))) {
@@ -255,6 +267,7 @@ pub fn read_cp(text: &str, tol: f64) -> Result<CpRead, CpError> {
             .into_iter()
             .find(|&(s, _, t, _)| s == t)
             {
+                // @ai:invariant two lines sharing one end are accepted only if neither free end is within `tol` of the other line [T:test conf:0.8 src:tests/cp.rs:segments_not_split_at_their_meeting_point_are_refused]
                 // One shared end: each free end must keep off the other segment.
                 Some((_, ea, _, eb)) => {
                     point_segment(xy[eb], xy[a0], xy[a1]) <= tol
