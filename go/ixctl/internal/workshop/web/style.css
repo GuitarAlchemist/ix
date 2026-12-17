@@ -96,3 +96,16 @@ body[data-mode=widget] #rail,body[data-mode=widget] .bar,body[data-mode=widget] 
   main{padding:10px 12px}#tool-title{font-size:18px}
 }
 .ico{display:contents}
+
+/* Optional, read-only workspace handoffs; use the same Forge colours and tiles. */
+#resume-pilot{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:0 14px;margin-bottom:10px}
+#resume-pilot summary{cursor:pointer;min-height:44px;padding:11px 0;font-size:16px;font-weight:650;overflow-wrap:anywhere}
+#resume-pilot summary .status{margin-inline-start:.5em;font-size:14px}
+#resume-pilot .hint{margin:0 0 12px;font-size:14px}
+.resume-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;padding-bottom:12px}
+.resume-grid .tile{min-width:0;overflow-wrap:anywhere}
+.resume-grid h2,.resume-grid dl{margin:0}
+.resume-grid h2{font-size:17px}
+.resume-grid dt{margin-top:8px;color:var(--muted);font-size:14px;font-weight:650}
+.resume-grid dd{margin:2px 0 0;font-size:16px}
+.resume-grid a{color:var(--accent);text-underline-offset:3px}

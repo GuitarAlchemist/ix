@@ -116,6 +116,9 @@ async function render() {
   document.documentElement.lang = state.language;
   document.documentElement.dataset.theme = state.theme;
   document.body.dataset.mode = view.mode;
+  // An opt-in, read-only handoff snapshot. It does not join the replica or require a Desktop.
+  $('resume-pilot').hidden = view.mode !== 'app' || terminalOpen
+    || new URLSearchParams(location.search).get('pilot') !== 'resume';
   for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
   for (const node of document.querySelectorAll('[data-i18n-label]')) { const label = t(node.dataset.i18nLabel); node.setAttribute('aria-label', label); node.title = label; }
   $('new-name').placeholder = t('newName');
