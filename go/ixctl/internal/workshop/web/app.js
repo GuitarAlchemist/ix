@@ -119,6 +119,14 @@ async function render() {
   // An opt-in, read-only handoff snapshot. It does not join the replica or require a Desktop.
   $('resume-pilot').hidden = view.mode !== 'app' || terminalOpen
     || new URLSearchParams(location.search).get('pilot') !== 'resume';
+  if (!$('resume-pilot').hidden) {
+    const receipt = $('claude-ga-623');
+    const {currentHead, reviewedHead} = receipt.dataset;
+    const isFullSha = value => /^[0-9a-f]{40}$/.test(value ?? '');
+    receipt.querySelector('[data-receipt-status]').textContent =
+      !isFullSha(currentHead) || !isFullSha(reviewedHead) ? 'Révision inconnue : revue non confirmée'
+        : currentHead === reviewedHead ? 'Revue ciblée sur ce commit' : 'Revue à refaire';
+  }
   for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
   for (const node of document.querySelectorAll('[data-i18n-label]')) { const label = t(node.dataset.i18nLabel); node.setAttribute('aria-label', label); node.title = label; }
   $('new-name').placeholder = t('newName');

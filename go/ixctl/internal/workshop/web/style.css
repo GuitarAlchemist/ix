@@ -109,3 +109,6 @@ body[data-mode=widget] #rail,body[data-mode=widget] .bar,body[data-mode=widget] 
 .resume-grid dt{margin-top:8px;color:var(--muted);font-size:14px;font-weight:650}
 .resume-grid dd{margin:2px 0 0;font-size:16px}
 .resume-grid a{color:var(--accent);text-underline-offset:3px}
+
+#claude-ga-623{margin-top:10px;border-top:1px solid var(--line)}
+#claude-ga-623 [data-receipt-status]{margin:0 0 6px;font-weight:650}
