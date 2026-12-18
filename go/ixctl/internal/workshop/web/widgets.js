@@ -45,9 +45,10 @@ export class IxChecklist extends Block {
   static properties = {...Block.properties, draft: {state: true}};
   constructor() { super(); this.draft = ''; this.usable = false; }
   async add() {
-    const text = this.draft.trim();
+    const sent = this.draft, text = sent.trim();
     if (!text || !this.usable) return;
-    if (await this.run('add', {text})) this.draft = '';
+    // The field stays editable while the Desktop answers: keep what was typed since.
+    if (await this.run('add', {text}) && this.draft === sent) this.draft = '';
   }
   render() {
     const t = this.t, items = this.x?.items || [], done = items.filter(i => i.done).length, def = this.definition;
