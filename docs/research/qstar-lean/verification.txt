@@ -1,0 +1,45 @@
+Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)
+'IX.QStar.every_extension_preserves_cost' depends on axioms: [propext]
+'IX.QStar.goal_bound_from_frontier' depends on axioms: [propext, Quot.sound]
+'IX.QStar.four_node_receipt_is_inconsistent' does not depend on any axioms
+'IX.QStar.five_node_consistent_receipt_can_be_suboptimal' does not depend on any axioms
+rustc 1.85.1 (4eb161250 2025-03-15)
+
+running 6 tests
+test astar::tests::test_greedy_finds_path ... ok
+test astar::tests::test_astar_finds_shortest ... ok
+test qstar::tests::test_qstar_finds_optimal ... ok
+test qstar::tests::test_qstar_fewer_heuristic_calls ... ok
+test astar::tests::test_weighted_astar_faster ... ok
+test qstar::tests::test_weighted_qstar ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+graph=4 path=[S, B, A, G] reported=6 path_cost=5 optimum=5
+RED four_node: reported cost disagrees with the returned path
+graph=5 path=[S, A, G] reported=7 path_cost=7 optimum=6
+RED five_node: weight=1 exceeds the exhaustive optimum
+
+running 1 test
+graph=4 path=[S, B, A, G] reported=5 path_cost=5 optimum=5
+test four_node_reported_cost_matches_path ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+graph=5 path=[S, A, G] reported=7 path_cost=7 optimum=6
+RED five_node: weight=1 exceeds the exhaustive optimum
+
+running 8 tests
+graph=4 path=[S, B, A, G] reported=5 path_cost=5 optimum=5
+graph=5 path=[S, B, C, A, G] reported=6 path_cost=6 optimum=6
+test astar::tests::test_greedy_finds_path ... ok
+test four_node_reported_cost_matches_path ... ok
+test five_node_weight_one_finds_optimum ... ok
+test astar::tests::test_astar_finds_shortest ... ok
+test qstar::tests::test_qstar_finds_optimal ... ok
+test qstar::tests::test_qstar_fewer_heuristic_calls ... ok
+test astar::tests::test_weighted_astar_faster ... ok
+test qstar::tests::test_weighted_qstar ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
