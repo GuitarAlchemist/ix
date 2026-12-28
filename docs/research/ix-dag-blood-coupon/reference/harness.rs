@@ -27,7 +27,7 @@ fn graph(mask: u64, order: usize) -> Dag<()> {
 }
 
 fn adjacency(d: &Dag<()>) -> u64 {
-    let mut out=0;
+    let mut out: u64=0;
     for (i,(a,b)) in EDGES.into_iter().enumerate() {
         let succ=d.successors(IDS[a]).iter().any(|x| x.as_str()==IDS[b]);
         let pred=d.predecessors(IDS[b]).iter().any(|x| x.as_str()==IDS[a]);
