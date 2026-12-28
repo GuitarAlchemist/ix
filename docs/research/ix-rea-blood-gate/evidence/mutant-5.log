@@ -1,0 +1,32 @@
+query-v2 test scope=workspace
+model.exhaustive 64 typed IX check combinations (depth 0, Direct) vm
+  fail cases=1: assertion_failed: false != true
+  rerun: blood test 'model.exhaustive 64 typed IX check combinations' --engine vm
+  stack:
+  model:model.exhaustive 64 typed IX check combinations
+    local0 = 0
+    local1 = 0
+    local2 = 64
+    local3 = 31
+    local4 = 32
+    local5 = 31
+    local6 = 31
+    local7 = {2 fields}
+    arg10 = {6 fields}
+    arg11 = {6 fields}
+  entry.report
+    idx = 0
+model.five omissions and sixth diagnostic witness (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.five omissions and sixth diagnostic witness' --engine vm
+  stack:
+  model:model.five omissions and sixth diagnostic witness
+    arg0 = {6 fields}
+    arg1 = {6 fields}
+    arg2 = {6 fields}
+    arg3 = {6 fields}
+    arg4 = {6 fields}
+    arg5 = {6 fields}
+  entry.report
+    idx = 0
+listed=0 picked=2 executed=2 passed=0 failed=2 skipped=0 refused=0

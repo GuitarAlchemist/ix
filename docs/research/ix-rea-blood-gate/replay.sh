@@ -1,0 +1,47 @@
+#!/bin/sh
+# Run only with an already-installed official Blood 0.0.25 Linux x86_64 binary.
+# Temporary scratch only; no packages downloaded, no repository/source writes.
+set -eu
+test "$#" -ge 1 && test "$#" -le 2
+ENGINE=${2:-vm}
+case "$ENGINE" in vm|native) ;; *) exit 2;; esac
+B=$(realpath "$1")
+test "$(sha256sum "$B" | cut -d' ' -f1)" = 1b4f8035447afe307ce1c48239579948ddab8b0014e09f44661e7eafd63192de
+ROOT=$(CDPATH= cd "$(dirname "$0")" && pwd)
+D=$(mktemp -d)
+trap 'rm -rf "$D"' EXIT HUP INT TERM
+mkdir -p "$D/model" "$D/home" "$D/cache" "$D/tmp"
+cp "$ROOT/blood/"*.blood "$D/model/"
+cp "$D/model/main.blood" "$D/green"
+export D
+python3 -B - <<'PY'
+import os,pathlib
+d=pathlib.Path(os.environ["D"]); src=(d/"green").read_text()
+line="c.answer_nonempty && c.used_tools && c.agent_completed && c.stream_fully_parsed && c.worktree_unmodified"
+assert src.count(line)==1
+names=line.split(" && ")
+for i,name in enumerate(names):
+    (d/f"mutant-{i}").write_text(src.replace(line," && ".join(n for n in names if n!=name)))
+(d/"mutant-5").write_text(src.replace(line,line+" && c.no_tool_errors"))
+PY
+cd "$D/model"
+test_blood() {
+  env -i PATH=/usr/bin:/bin HOME="$D/home" XDG_CACHE_HOME="$D/cache" TMPDIR="$D/tmp" BLOOD_NO_VERDICT_CACHE=1 BLOOD_TEST_CC=clang "$B" --db "$D/db" --frozen test --engine "$ENGINE" "$@"
+}
+test_blood
+for i in 0 1 2 3 4 5; do
+  cp "$D/mutant-$i" main.blood
+  set +e
+  test_blood >"$D/abstract-$i.log" 2>&1
+  abstract=$?
+  test_blood -k '36 original Node CLI' >"$D/observed-$i.log" 2>&1
+  observed=$?
+  set -e
+  printf "mutant=%s abstract_exit=%s observed_exit=%s\n" "$i" "$abstract" "$observed"
+  test "$abstract" = 1
+  grep -q assertion_failed "$D/abstract-$i.log"
+  if test "$i" = 2; then test "$observed" = 0; else test "$observed" = 1; fi
+done
+cp "$D/green" main.blood
+test_blood
+env -i PATH=/usr/bin:/bin HOME="$D/home" XDG_CACHE_HOME="$D/cache" TMPDIR="$D/tmp" "$B" --db "$D/db" --frozen check

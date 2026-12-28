@@ -1,0 +1,57 @@
+namespace model
+
+// Typed projection only. Input flags have already been extracted by IX's JS stream parser.
+// No IO, execution, authority, receipt parsing or authorization is implemented here.
+@derive(Copy, Eq)
+pub struct Checks {
+    answer_nonempty: bool,
+    used_tools: bool,
+    agent_completed: bool,
+    stream_fully_parsed: bool,
+    worktree_unmodified: bool,
+    no_tool_errors: bool,
+}
+
+@derive(Copy, Eq)
+pub struct Verdict {
+    checks: Checks,
+    admissible: bool,
+}
+
+pub fn decide(c: Checks) -> Verdict {
+    Verdict { checks: c, admissible: c.answer_nonempty && c.used_tools && c.agent_completed && c.stream_fully_parsed && c.worktree_unmodified }
+}
+
+fn bit(mask: u8, flag: u8) -> bool { (mask & flag) != 0 }
+
+fn input(mask: u8) -> Checks {
+    Checks {
+        answer_nonempty: bit(mask, 1),
+        used_tools: bit(mask, 2),
+        agent_completed: bit(mask, 4),
+        stream_fully_parsed: bit(mask, 8),
+        worktree_unmodified: bit(mask, 16),
+        no_tool_errors: bit(mask, 32),
+    }
+}
+
+test "exhaustive 64 typed IX check combinations" {
+    let accepted: u8 = 0
+    for mask: u8 in 0..64 {
+        let v = decide(input(mask))
+        assert v.checks == input(mask)
+        assert v.admissible == ((mask & 31) == 31)
+        if v.admissible { accepted += 1 }
+    }
+    assert accepted == 2
+}
+
+test "five omissions and sixth diagnostic witness" {
+    assert !decide(input(30)).admissible
+    assert !decide(input(29)).admissible
+    assert !decide(input(27)).admissible
+    assert !decide(input(23)).admissible
+    assert !decide(input(15)).admissible
+    assert decide(input(31)).admissible
+    assert decide(input(63)).admissible
+}

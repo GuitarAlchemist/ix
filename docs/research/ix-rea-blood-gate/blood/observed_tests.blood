@@ -1,0 +1,77 @@
+namespace model
+
+// Generated from actual pinned Node CLI results; no raw transcript or private payload.
+test "36 original Node CLI extracted check vectors" {
+    let c2 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: false }
+    assert decide(c2) == Verdict { checks: c2, admissible: false }
+    let c6 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: false }
+    assert decide(c6) == Verdict { checks: c6, admissible: false }
+    let c7 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: false }
+    assert decide(c7) == Verdict { checks: c7, admissible: false }
+    let c10 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: false }
+    assert decide(c10) == Verdict { checks: c10, admissible: false }
+    let c14 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: false }
+    assert decide(c14) == Verdict { checks: c14, admissible: false }
+    let c15 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: false }
+    assert decide(c15) == Verdict { checks: c15, admissible: false }
+    let c18 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(c18) == Verdict { checks: c18, admissible: false }
+    let c22 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(c22) == Verdict { checks: c22, admissible: false }
+    let c23 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(c23) == Verdict { checks: c23, admissible: false }
+    let c26 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(c26) == Verdict { checks: c26, admissible: false }
+    let c30 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(c30) == Verdict { checks: c30, admissible: false }
+    let c31 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(c31) == Verdict { checks: c31, admissible: true }
+    let c32 = Checks { answer_nonempty: false, used_tools: false, agent_completed: false, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c32) == Verdict { checks: c32, admissible: false }
+    let c34 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c34) == Verdict { checks: c34, admissible: false }
+    let c36 = Checks { answer_nonempty: false, used_tools: false, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c36) == Verdict { checks: c36, admissible: false }
+    let c37 = Checks { answer_nonempty: true, used_tools: false, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c37) == Verdict { checks: c37, admissible: false }
+    let c38 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c38) == Verdict { checks: c38, admissible: false }
+    let c39 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c39) == Verdict { checks: c39, admissible: false }
+    let c40 = Checks { answer_nonempty: false, used_tools: false, agent_completed: false, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c40) == Verdict { checks: c40, admissible: false }
+    let c42 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c42) == Verdict { checks: c42, admissible: false }
+    let c44 = Checks { answer_nonempty: false, used_tools: false, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c44) == Verdict { checks: c44, admissible: false }
+    let c45 = Checks { answer_nonempty: true, used_tools: false, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c45) == Verdict { checks: c45, admissible: false }
+    let c46 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c46) == Verdict { checks: c46, admissible: false }
+    let c47 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(c47) == Verdict { checks: c47, admissible: false }
+    let c48 = Checks { answer_nonempty: false, used_tools: false, agent_completed: false, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c48) == Verdict { checks: c48, admissible: false }
+    let c50 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c50) == Verdict { checks: c50, admissible: false }
+    let c52 = Checks { answer_nonempty: false, used_tools: false, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c52) == Verdict { checks: c52, admissible: false }
+    let c53 = Checks { answer_nonempty: true, used_tools: false, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c53) == Verdict { checks: c53, admissible: false }
+    let c54 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c54) == Verdict { checks: c54, admissible: false }
+    let c55 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c55) == Verdict { checks: c55, admissible: false }
+    let c56 = Checks { answer_nonempty: false, used_tools: false, agent_completed: false, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c56) == Verdict { checks: c56, admissible: false }
+    let c58 = Checks { answer_nonempty: false, used_tools: true, agent_completed: false, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c58) == Verdict { checks: c58, admissible: false }
+    let c60 = Checks { answer_nonempty: false, used_tools: false, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c60) == Verdict { checks: c60, admissible: false }
+    let c61 = Checks { answer_nonempty: true, used_tools: false, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c61) == Verdict { checks: c61, admissible: false }
+    let c62 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c62) == Verdict { checks: c62, admissible: false }
+    let c63 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(c63) == Verdict { checks: c63, admissible: true }
+}

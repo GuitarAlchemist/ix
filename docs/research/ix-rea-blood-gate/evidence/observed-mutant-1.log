@@ -1,0 +1,25 @@
+query-v2 test scope=workspace
+model.36 original Node CLI extracted check vectors (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.36 original Node CLI extracted check vectors' --engine vm
+  stack:
+  model:model.36 original Node CLI extracted check vectors
+    local0 = {6 fields}
+    local1 = {6 fields}
+    local2 = {6 fields}
+    local3 = {6 fields}
+    local4 = {6 fields}
+    local5 = {6 fields}
+    local6 = {6 fields}
+    local7 = {6 fields}
+    local8 = {6 fields}
+    local9 = {6 fields}
+    local10 = {6 fields}
+    local11 = {6 fields}
+    local12 = {6 fields}
+    local13 = {6 fields}
+    local14 = {6 fields}
+    ... (more locals omitted)
+  entry.report
+    idx = 0
+listed=0 picked=1 executed=1 passed=0 failed=1 skipped=0 refused=0

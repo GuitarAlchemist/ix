@@ -1,0 +1,36 @@
+namespace model
+
+// These are observed original parser outputs, not approvals or raw parser tests.
+// A null raw event threw before any Checks existed; it is not mapped to a fabricated verdict.
+test "10 original held-out artifact check vectors" {
+    // missing-tool-name
+    let h0 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h0) == Verdict { checks: h0, admissible: true }
+    // open-tool
+    let h1 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h1) == Verdict { checks: h1, admissible: true }
+    // duplicate-last-empty
+    let h2 = Checks { answer_nonempty: false, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h2) == Verdict { checks: h2, admissible: false }
+    // duplicate-last-valid
+    let h3 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h3) == Verdict { checks: h3, admissible: true }
+    // meta-run-id-mismatch
+    let h4 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h4) == Verdict { checks: h4, admissible: true }
+    // malformed-jsonl
+    let h5 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: false, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h5) == Verdict { checks: h5, admissible: false }
+    // missing-dirty-count
+    let h6 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: false, no_tool_errors: true }
+    assert decide(h6) == Verdict { checks: h6, admissible: false }
+    // tool-error
+    let h7 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: false }
+    assert decide(h7) == Verdict { checks: h7, admissible: true }
+    // orphan-tool-end
+    let h8 = Checks { answer_nonempty: true, used_tools: false, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h8) == Verdict { checks: h8, admissible: false }
+    // tool-without-read
+    let h9 = Checks { answer_nonempty: true, used_tools: true, agent_completed: true, stream_fully_parsed: true, worktree_unmodified: true, no_tool_errors: true }
+    assert decide(h9) == Verdict { checks: h9, admissible: true }
+}

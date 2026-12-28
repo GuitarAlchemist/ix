@@ -1,0 +1,160 @@
+{
+  "schema": "ix.research.rea-blood-static-receipt/v1",
+  "source": {
+    "repository": "https://github.com/GuitarAlchemist/ix",
+    "commit": "8a07356231bc47ac5c94a3ea5ccf788202c24f57",
+    "path": "IX-pi/probe/to-contract.mjs",
+    "git_blob": "33d4147ad3910a9bec95afebc4aaa88c2005b9ff",
+    "sha256": "1ec8632cda6aa966012e784e3c687cadd8859bd93c5b0fb56c871ee40e177cd1",
+    "artifact_kind": "exact public source copy, not compiled binary"
+  },
+  "tool": {
+    "name": "REA",
+    "version": "7.2.0",
+    "source": "https://github.com/morluto/rea",
+    "registry": "https://registry.npmjs.org/rea-agents/-/rea-agents-7.2.0.tgz",
+    "archive_bytes": 51118822,
+    "archive_sha256": "1c49ea2df2187a1dcb80add4a271cc981293d9cb99184128dce89607957d93f8",
+    "registry_sha512_integrity": "sha512-cI5q3PhNHIhvpKtY3tqkIDcdfo79S2gcM3xtzzkkz1YYqEyfk7uvu20niLCqvMqyS4Eel03cEfxzg3xj8Ku4pg==",
+    "node": "24.24.0",
+    "downloaded_dependencies": "bundled archive only, no npm lifecycle or global setup",
+    "command": "analyze-javascript-application <source-directory> --source-path to-contract.mjs --analysis-timeout-ms 30000 --max-heap-mb 256 --detail complete --no-retain --json",
+    "execution": "empty environment, isolated home/cache/temp, approved local temporary parser worker; no credentials or target execution; OS network isolation not independently established",
+    "exit_code": 0
+  },
+  "rea_evidence": {
+    "sha256": "94cbe0fcf94743ec5fde1ecf8466af2893c1ceb7b682c08209eca2b6aa31b6e5",
+    "evidence_id": "ev_e1c5cc34cc50539c3e00bd6a5e1aea02751c6f78a5d3b61485440fa809091a7e",
+    "provider": "rea-javascript-application",
+    "confidence": "derived",
+    "source_parse_statistics": {
+      "relevant_files": 1,
+      "nested_asar_containers": 0,
+      "text_bytes_read": 5554,
+      "invalid_utf8_files": 0,
+      "parsed_javascript_files": 1,
+      "skipped_javascript_files": 0,
+      "visited_ast_nodes": 804,
+      "findings": 9,
+      "modules": 0,
+      "parse_failures": 0
+    },
+    "application_graph_coverage": {
+      "status": "complete",
+      "truncated": false,
+      "omitted_count": 0,
+      "limits": []
+    },
+    "semantic_nodes": 627,
+    "semantic_relations": 388,
+    "semantic_unknowns": 397,
+    "semantic_coverage": "unknown",
+    "source_range_observations": [
+      {
+        "kind": "binding",
+        "label": "admissible",
+        "literal": null,
+        "line": 90,
+        "node_id": "jsrg_node_47de15973a63fbac2bc1bfdda4da6318b5d90c3aea4ba5dab1d1deb5d8040595"
+      },
+      {
+        "kind": "literal",
+        "label": "operator literal",
+        "literal": "no_tool_errors",
+        "line": 91,
+        "node_id": "jsrg_node_cda0ba26d04952c63882c5842c4bee5657c46ad5faf6234bdfe83df3f3a86c7b"
+      },
+      {
+        "kind": "binding",
+        "label": "checks",
+        "literal": null,
+        "line": 80,
+        "node_id": "jsrg_node_e8274a4c7e38037380aeb8e1376239111e7842d8a63b531b17879924ade54ea6"
+      }
+    ],
+    "limitations": [
+      "CommonJS and ESM binding relationships were recovered from inert syntax and resolved only within the inventoried artifact container.",
+      "JavaScript and HTML were parsed as inert text; bundle bootstrap code was never executed.",
+      "Static imports, entrypoints, workers, endpoints, and storage relationships do not prove runtime execution.",
+      "Static paths and relationships may remain unresolved when expressions are dynamic or obfuscated.",
+      "Webpack/Rspack factories were recovered from AST literals; REA did not invoke push handlers or bundle bootstrap code."
+    ]
+  },
+  "original_cli_tests": {
+    "realizable_cases": 36,
+    "admitted": 2,
+    "rejected": 34,
+    "corpus_sha256": "609b159336fcc58ca86d74692432a806db29fbc4e8447c9ecf4232af42c57c91",
+    "held_out_cases": 11,
+    "held_out_sha256": "5d72407c59403615d87fde6e7e335617d603f2783db657ce59b571b0899e4b0f",
+    "held_out_summary": [
+      {
+        "case": "missing-tool-name",
+        "exit": 0,
+        "artifact": true,
+        "admissible": true
+      },
+      {
+        "case": "null-event",
+        "exit": 1,
+        "artifact": false,
+        "exception": "TypeError: Cannot read properties of null (reading 'type')"
+      },
+      {
+        "case": "open-tool",
+        "exit": 0,
+        "artifact": true,
+        "admissible": true
+      },
+      {
+        "case": "duplicate-last-empty",
+        "exit": 1,
+        "artifact": true,
+        "admissible": false
+      },
+      {
+        "case": "duplicate-last-valid",
+        "exit": 0,
+        "artifact": true,
+        "admissible": true
+      },
+      {
+        "case": "meta-run-id-mismatch",
+        "exit": 0,
+        "artifact": true,
+        "admissible": true
+      },
+      {
+        "case": "malformed-jsonl",
+        "exit": 1,
+        "artifact": true,
+        "admissible": false
+      },
+      {
+        "case": "missing-dirty-count",
+        "exit": 1,
+        "artifact": true,
+        "admissible": false
+      },
+      {
+        "case": "tool-error",
+        "exit": 0,
+        "artifact": true,
+        "admissible": true
+      },
+      {
+        "case": "orphan-tool-end",
+        "exit": 1,
+        "artifact": true,
+        "admissible": false
+      },
+      {
+        "case": "tool-without-read",
+        "exit": 0,
+        "artifact": true,
+        "admissible": true
+      }
+    ]
+  },
+  "conclusion": "REA identified exact source ranges and static observations, but semantic coverage is unknown and REA did not prove the gate or rewrite the parser. A separately executed Blood VM finite Boolean model establishes only the typed gate; raw parser and runtime integration are outside scope."
+}
