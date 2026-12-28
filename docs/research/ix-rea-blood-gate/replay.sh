@@ -28,7 +28,12 @@ cd "$D/model"
 test_blood() {
   env -i PATH=/usr/bin:/bin HOME="$D/home" XDG_CACHE_HOME="$D/cache" TMPDIR="$D/tmp" BLOOD_NO_VERDICT_CACHE=1 BLOOD_TEST_CC=clang "$B" --db "$D/db" --frozen test --engine "$ENGINE" "$@"
 }
-test_blood
+verify_green() {
+  test_blood >"$D/green-test.log" 2>&1 || { cat "$D/green-test.log"; return 1; }
+  cat "$D/green-test.log"
+  grep -Fq 'picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0' "$D/green-test.log"
+}
+verify_green
 for i in 0 1 2 3 4 5; do
   cp "$D/mutant-$i" main.blood
   set +e
@@ -42,9 +47,24 @@ for i in 0 1 2 3 4 5; do
     cat "$D/abstract-$i.log" "$D/observed-$i.log"
   fi
   test "$abstract" = 1
-  grep -q assertion_failed "$D/abstract-$i.log"
-  if test "$i" = 2; then test "$observed" = 0; else test "$observed" = 1; fi
+  # VM and native have distinct observed assertion diagnostics; both must execute
+  # all four tests without a refusal. An arbitrary nonzero exit is never enough.
+  if test "$ENGINE" = native; then
+    marker='blood failure: assert failed in model:model.'
+  else
+    marker='assertion_failed'
+  fi
+  grep -Fq "$marker" "$D/abstract-$i.log"
+  grep -Eq 'listed=0 picked=4 executed=4 (passed=0 failed=4|passed=1 failed=3|passed=2 failed=2|passed=3 failed=1) skipped=0 refused=0$' "$D/abstract-$i.log"
+  if test "$i" = 2; then
+    test "$observed" = 0
+    grep -Fq 'picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0' "$D/observed-$i.log"
+  else
+    test "$observed" = 1
+    grep -Fq "$marker" "$D/observed-$i.log"
+    grep -Fq 'picked=1 executed=1 passed=0 failed=1 skipped=0 refused=0' "$D/observed-$i.log"
+  fi
 done
 cp "$D/green" main.blood
-test_blood
+verify_green
 env -i PATH=/usr/bin:/bin HOME="$D/home" XDG_CACHE_HOME="$D/cache" TMPDIR="$D/tmp" "$B" --db "$D/db" --frozen check
