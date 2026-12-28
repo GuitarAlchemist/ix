@@ -1,0 +1,152 @@
+namespace model
+
+// Experimental dynamic projection of IX Dag<()> identity/edge/schedule contracts.
+// UTF-8 IDs are exact strings, no normalization, node indices follow insertion order.
+// Payload, C#/Rust ABI, authority, persistence and concurrency are outside this seam.
+@derive(Copy, Eq)
+pub struct Edge { from: u64, to: u64 }
+pub struct Graph { priv ids: Vec<str>, priv edges: Vec<Edge> }
+
+@derive(Eq)
+pub struct Outcome {
+    pub code: u64, // 0 ok, 1 DuplicateNode, 2 NodeNotFound, 3 CycleDetected, 4 SelfLoop
+    pub first: str,
+    pub second: str,
+}
+
+pub fn initial() -> Graph { Graph { ids: [], edges: [] } }
+pub fn ok() -> Outcome { Outcome { code: 0, first: "", second: "" } }
+pub fn issue(code: u64, first: str, second: str) -> Outcome {
+    Outcome { code, first: first.clone(), second: second.clone() }
+}
+
+fn index(g: Graph, id: str) -> Option<u64> {
+    for i in 0..g.ids.len() {
+        if g.ids[i] == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn add_node(mut g: Graph, id: str) -> Outcome {
+    if index(g,id) is .Some(_) { return issue(1,id,"") }
+    g.ids.push(id.clone())
+    ok()
+}
+
+fn path_idx(g: Graph, from: u64, to: u64) -> bool {
+    if from == to { return true }
+    let visited = Vec.filled<bool>(g.ids.len(),false)
+    let queue: Vec<u64> = [from]
+    visited[from] = true
+    let at: u64 = 0
+    while at < queue.len() {
+        let current = queue[at]
+        for e in g.edges {
+            if e.from == current {
+                if e.to == to { return true }
+                if !visited[e.to] {
+                    visited[e.to] = true
+                    queue.push(e.to)
+                }
+            }
+        }
+        at += 1
+    }
+    false
+}
+
+pub fn has_path(g: Graph, from: str, to: str) -> bool {
+    // Preserve original behavior even for unknown equal IDs.
+    if from == to { return true }
+    let .Some(a) = index(g,from) else { return false }
+    let .Some(b) = index(g,to) else { return false }
+    path_idx(g,a,b)
+}
+
+pub fn add_edge(mut g: Graph, from: str, to: str) -> Outcome {
+    if from == to { return issue(4,from,"") }
+    let .Some(a) = index(g,from) else { return issue(2,from,"") }
+    let .Some(b) = index(g,to) else { return issue(2,to,"") }
+    if path_idx(g,b,a) { return issue(3,from,to) }
+    let e = Edge { from: a, to: b }
+    if !g.edges.contains(e) { g.edges.push(e) }
+    ok()
+}
+
+pub fn node_count(g: Graph) -> u64 { g.ids.len() }
+pub fn edge_count(g: Graph) -> u64 { g.edges.len() }
+
+pub fn node_ids(g: Graph) -> Vec<str> { g.ids.clone() }
+// Canonical snapshot by insertion rank; original successors/predecessors order
+// is unspecified, so the reference adapter normalizes rather than invents ordering.
+pub fn edge_snapshot(g: Graph) -> Vec<(str,str)> {
+    let out: Vec<(str,str)> = []
+    for from in 0..g.ids.len() {
+        for to in 0..g.ids.len() {
+            if g.edges.contains(Edge { from, to }) {
+                out.push((g.ids[from].clone(),g.ids[to].clone()))
+            }
+        }
+    }
+    out
+}
+
+pub fn topological_sort(g: Graph) -> Vec<str> {
+    let indegree = Vec.filled<u64>(g.ids.len(),0)
+    let done = Vec.filled<bool>(g.ids.len(),false)
+    let sorted: Vec<str> = []
+    for e in g.edges { indegree[e.to] += 1 }
+    for slot in 0..g.ids.len() {
+        let pick = g.ids.len()
+        for i in 0..g.ids.len() {
+            if !done[i] && indegree[i] == 0 && pick == g.ids.len() { pick = i }
+        }
+        if pick == g.ids.len() { return sorted }
+        done[pick] = true
+        sorted.push(g.ids[pick].clone())
+        for e in g.edges {
+            if e.from == pick { indegree[e.to] -= 1 }
+        }
+    }
+    sorted
+}
+
+test "UTF-8 exact IDs, error payload and insertion order" {
+    let g = initial()
+    assert add_node(mut g,"") == ok()
+    assert add_node(mut g,"é") == ok()
+    assert add_node(mut g,"é") == ok()
+    assert add_node(mut g,"α") == ok()
+    assert add_node(mut g,"𐍈") == ok()
+    assert add_node(mut g,"É") == ok()
+    assert add_node(mut g,"é") == issue(1,"é","")
+    assert node_count(g) == 6
+    assert has_path(g,"absent","absent")
+    assert !has_path(g,"absent","é")
+    assert add_edge(mut g,"absent","absent") == issue(4,"absent","")
+    assert add_edge(mut g,"missing-a","missing-b") == issue(2,"missing-a","")
+    assert add_edge(mut g,"α","missing-b") == issue(2,"missing-b","")
+    assert add_edge(mut g,"α","é") == ok()
+    assert add_edge(mut g,"α","é") == ok()
+    assert edge_count(g) == 1
+    assert add_edge(mut g,"é","α") == issue(3,"é","α")
+    assert edge_count(g) == 1
+    assert topological_sort(g) == ["","é","α","é","𐍈","É"]
+}
+
+test "dynamic chain crosses fixed bitset capacity" {
+    let g = initial()
+    for i: u64 in 0..130 { assert add_node(mut g,"node-$i") == ok() }
+    for i: u64 in 0..129 {
+        assert add_edge(mut g,"node-$i","node-${i+1}") == ok()
+    }
+    assert node_count(g) == 130
+    assert edge_count(g) == 129
+    assert has_path(g,"node-0","node-129")
+    assert !has_path(g,"node-129","node-0")
+    assert add_edge(mut g,"node-129","node-0") == issue(3,"node-129","node-0")
+    assert edge_count(g) == 129
+    let ordered = topological_sort(g)
+    assert ordered.len() == 130
+    for i: u64 in 0..130 { assert ordered[i] == "node-$i" }
+}

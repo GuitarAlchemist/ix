@@ -1,0 +1,1072 @@
+namespace model
+
+test "generated dynamic DAG operation corpus" {
+    let g0 = initial()
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert has_path(g0,"unknown-b","unknown-a") == false
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-a") == false
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-a") == true
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-b") == false
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-b") == false
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-a") == true
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-b") == true
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-a") == false
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-b") == false
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-a") == false
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert has_path(g0,"unknown-b","unknown-a") == false
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-a") == true
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-b") == true
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-b") == true
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-b") == true
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-a") == false
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-a","unknown-b") == false
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    assert add_edge(mut g0,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert add_edge(mut g0,"unknown-b","unknown-a") == issue(2,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert has_path(g0,"unknown-b","unknown-b") == true
+    assert add_edge(mut g0,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g0) == 0 && edge_count(g0) == 0
+    assert topological_sort(g0) == []
+    assert node_ids(g0) == []
+    assert edge_snapshot(g0) == []
+    let g1 = initial()
+    assert topological_sort(g1) == []
+    assert node_ids(g1) == []
+    assert edge_snapshot(g1) == []
+    assert add_node(mut g1,"α") == issue(0,"","")
+    assert node_count(g1) == 1 && edge_count(g1) == 0
+    assert add_node(mut g1,"É") == issue(0,"","")
+    assert node_count(g1) == 2 && edge_count(g1) == 0
+    assert add_node(mut g1,"𐍈") == issue(0,"","")
+    assert node_count(g1) == 3 && edge_count(g1) == 0
+    assert add_node(mut g1,"é") == issue(0,"","")
+    assert node_count(g1) == 4 && edge_count(g1) == 0
+    assert add_node(mut g1,"猫") == issue(0,"","")
+    assert node_count(g1) == 5 && edge_count(g1) == 0
+    assert add_node(mut g1,"a/b") == issue(0,"","")
+    assert node_count(g1) == 6 && edge_count(g1) == 0
+    assert add_node(mut g1,"") == issue(0,"","")
+    assert node_count(g1) == 7 && edge_count(g1) == 0
+    assert add_node(mut g1,"é") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 0
+    assert add_node(mut g1,"α") == issue(1,"α","")
+    assert node_count(g1) == 8 && edge_count(g1) == 0
+    assert add_node(mut g1,"é") == issue(1,"é","")
+    assert node_count(g1) == 8 && edge_count(g1) == 0
+    assert topological_sort(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == []
+    assert has_path(g1,"𐍈","é") == false
+    assert topological_sort(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == []
+    assert add_edge(mut g1,"α","𐍈") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 1
+    assert add_edge(mut g1,"é","unknown-a") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 1
+    assert add_edge(mut g1,"猫","É") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 2
+    assert has_path(g1,"","猫") == false
+    assert add_edge(mut g1,"unknown-a","unknown-b") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 2
+    assert add_edge(mut g1,"α","unknown-b") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 2
+    assert add_edge(mut g1,"𐍈","猫") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 3
+    assert has_path(g1,"a/b","é") == false
+    assert add_edge(mut g1,"unknown-b","α") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 3
+    assert add_edge(mut g1,"é","") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 4
+    assert add_edge(mut g1,"","é") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 5
+    assert has_path(g1,"猫","") == false
+    assert add_edge(mut g1,"unknown-a","é") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 5
+    assert topological_sort(g1) == ["α","𐍈","é","猫","É","a/b","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == [("α","𐍈"),("𐍈","猫"),("é",""),("猫","É"),("","é")]
+    assert add_edge(mut g1,"𐍈","𐍈") == issue(4,"𐍈","")
+    assert node_count(g1) == 8 && edge_count(g1) == 5
+    assert add_edge(mut g1,"a/b","α") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 6
+    assert has_path(g1,"unknown-a","É") == false
+    assert add_edge(mut g1,"é","") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 6
+    assert add_edge(mut g1,"猫","α") == issue(3,"猫","α")
+    assert node_count(g1) == 8 && edge_count(g1) == 6
+    assert add_edge(mut g1,"unknown-a","é") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 6
+    assert has_path(g1,"unknown-a","α") == false
+    assert add_edge(mut g1,"猫","é") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 7
+    assert add_edge(mut g1,"é","unknown-b") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 7
+    assert add_edge(mut g1,"unknown-b","𐍈") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 7
+    assert has_path(g1,"é","é") == true
+    assert add_edge(mut g1,"a/b","猫") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 8
+    assert add_edge(mut g1,"α","a/b") == issue(3,"α","a/b")
+    assert node_count(g1) == 8 && edge_count(g1) == 8
+    assert topological_sort(g1) == ["a/b","α","𐍈","猫","É","é","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == [("α","𐍈"),("𐍈","猫"),("é",""),("猫","É"),("猫","é"),("a/b","α"),("a/b","猫"),("","é")]
+    assert add_edge(mut g1,"É","") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert has_path(g1,"é","É") == false
+    assert add_edge(mut g1,"unknown-a","𐍈") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert add_edge(mut g1,"é","é") == issue(4,"é","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert add_edge(mut g1,"é","a/b") == issue(3,"é","a/b")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert has_path(g1,"猫","unknown-a") == false
+    assert add_edge(mut g1,"unknown-b","é") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert add_edge(mut g1,"É","𐍈") == issue(3,"É","𐍈")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert add_edge(mut g1,"É","unknown-b") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert has_path(g1,"É","unknown-b") == false
+    assert add_edge(mut g1,"é","𐍈") == issue(3,"é","𐍈")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert add_edge(mut g1,"unknown-a","α") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert add_edge(mut g1,"é","é") == issue(4,"é","")
+    assert node_count(g1) == 8 && edge_count(g1) == 9
+    assert topological_sort(g1) == ["a/b","α","𐍈","猫","É","é","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == [("α","𐍈"),("É",""),("𐍈","猫"),("é",""),("猫","É"),("猫","é"),("a/b","α"),("a/b","猫"),("","é")]
+    assert has_path(g1,"é","é") == true
+    assert add_edge(mut g1,"α","") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 10
+    assert add_edge(mut g1,"α","unknown-b") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 10
+    assert add_edge(mut g1,"é","é") == issue(4,"é","")
+    assert node_count(g1) == 8 && edge_count(g1) == 10
+    assert has_path(g1,"É","unknown-b") == false
+    assert add_edge(mut g1,"𐍈","é") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"é","猫") == issue(3,"é","猫")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"é","") == issue(3,"é","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert has_path(g1,"é","É") == false
+    assert add_edge(mut g1,"unknown-b","é") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"","é") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"a/b","α") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert has_path(g1,"unknown-b","") == false
+    assert topological_sort(g1) == ["a/b","α","𐍈","猫","É","é","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == [("α","𐍈"),("α",""),("É",""),("𐍈","猫"),("𐍈","é"),("é",""),("猫","É"),("猫","é"),("a/b","α"),("a/b","猫"),("","é")]
+    assert add_edge(mut g1,"𐍈","unknown-b") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"unknown-a","") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"猫","猫") == issue(4,"猫","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert has_path(g1,"unknown-a","unknown-b") == false
+    assert add_edge(mut g1,"unknown-a","猫") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"unknown-a","é") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"é","𐍈") == issue(3,"é","𐍈")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert has_path(g1,"unknown-a","unknown-b") == false
+    assert add_edge(mut g1,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"é","α") == issue(3,"é","α")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert add_edge(mut g1,"unknown-b","é") == issue(2,"unknown-b","")
+    assert node_count(g1) == 8 && edge_count(g1) == 11
+    assert has_path(g1,"a/b","") == true
+    assert add_edge(mut g1,"α","é") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 12
+    assert topological_sort(g1) == ["a/b","α","𐍈","猫","É","é","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == [("α","𐍈"),("α","é"),("α",""),("É",""),("𐍈","猫"),("𐍈","é"),("é",""),("猫","É"),("猫","é"),("a/b","α"),("a/b","猫"),("","é")]
+    assert add_edge(mut g1,"a/b","") == issue(0,"","")
+    assert node_count(g1) == 8 && edge_count(g1) == 13
+    assert add_edge(mut g1,"unknown-a","unknown-a") == issue(4,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 13
+    assert has_path(g1,"é","猫") == false
+    assert add_edge(mut g1,"é","unknown-a") == issue(2,"unknown-a","")
+    assert node_count(g1) == 8 && edge_count(g1) == 13
+    assert topological_sort(g1) == ["a/b","α","𐍈","猫","É","é","","é"]
+    assert node_ids(g1) == ["α","É","𐍈","é","猫","a/b","","é"]
+    assert edge_snapshot(g1) == [("α","𐍈"),("α","é"),("α",""),("É",""),("𐍈","猫"),("𐍈","é"),("é",""),("猫","É"),("猫","é"),("a/b","α"),("a/b","猫"),("a/b",""),("","é")]
+    let g2 = initial()
+    assert topological_sort(g2) == []
+    assert node_ids(g2) == []
+    assert edge_snapshot(g2) == []
+    assert add_node(mut g2,"node-10") == issue(0,"","")
+    assert node_count(g2) == 1 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-13") == issue(0,"","")
+    assert node_count(g2) == 2 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-27") == issue(0,"","")
+    assert node_count(g2) == 3 && edge_count(g2) == 0
+    assert add_node(mut g2,"") == issue(0,"","")
+    assert node_count(g2) == 4 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-15") == issue(0,"","")
+    assert node_count(g2) == 5 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-26") == issue(0,"","")
+    assert node_count(g2) == 6 && edge_count(g2) == 0
+    assert add_node(mut g2,"space name") == issue(0,"","")
+    assert node_count(g2) == 7 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-18") == issue(0,"","")
+    assert node_count(g2) == 8 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-16") == issue(0,"","")
+    assert node_count(g2) == 9 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-9") == issue(0,"","")
+    assert node_count(g2) == 10 && edge_count(g2) == 0
+    assert add_node(mut g2,"é") == issue(0,"","")
+    assert node_count(g2) == 11 && edge_count(g2) == 0
+    assert add_node(mut g2,"猫") == issue(0,"","")
+    assert node_count(g2) == 12 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-12") == issue(0,"","")
+    assert node_count(g2) == 13 && edge_count(g2) == 0
+    assert add_node(mut g2,"é") == issue(0,"","")
+    assert node_count(g2) == 14 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-19") == issue(0,"","")
+    assert node_count(g2) == 15 && edge_count(g2) == 0
+    assert add_node(mut g2,"α") == issue(0,"","")
+    assert node_count(g2) == 16 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-11") == issue(0,"","")
+    assert node_count(g2) == 17 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-28") == issue(0,"","")
+    assert node_count(g2) == 18 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-31") == issue(0,"","")
+    assert node_count(g2) == 19 && edge_count(g2) == 0
+    assert add_node(mut g2,"É") == issue(0,"","")
+    assert node_count(g2) == 20 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-29") == issue(0,"","")
+    assert node_count(g2) == 21 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-23") == issue(0,"","")
+    assert node_count(g2) == 22 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-24") == issue(0,"","")
+    assert node_count(g2) == 23 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-20") == issue(0,"","")
+    assert node_count(g2) == 24 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-14") == issue(0,"","")
+    assert node_count(g2) == 25 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-22") == issue(0,"","")
+    assert node_count(g2) == 26 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-21") == issue(0,"","")
+    assert node_count(g2) == 27 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-17") == issue(0,"","")
+    assert node_count(g2) == 28 && edge_count(g2) == 0
+    assert add_node(mut g2,"𐍈") == issue(0,"","")
+    assert node_count(g2) == 29 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-25") == issue(0,"","")
+    assert node_count(g2) == 30 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-30") == issue(0,"","")
+    assert node_count(g2) == 31 && edge_count(g2) == 0
+    assert add_node(mut g2,"a/b") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 0
+    assert add_node(mut g2,"node-10") == issue(1,"node-10","")
+    assert node_count(g2) == 32 && edge_count(g2) == 0
+    assert add_node(mut g2,"a/b") == issue(1,"a/b","")
+    assert node_count(g2) == 32 && edge_count(g2) == 0
+    assert topological_sort(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == []
+    assert has_path(g2,"node-28","node-24") == false
+    assert topological_sort(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == []
+    assert add_edge(mut g2,"é","É") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 1
+    assert add_edge(mut g2,"node-9","node-13") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 2
+    assert add_edge(mut g2,"unknown-b","node-9") == issue(2,"unknown-b","")
+    assert node_count(g2) == 32 && edge_count(g2) == 2
+    assert has_path(g2,"unknown-b","node-11") == false
+    assert add_edge(mut g2,"node-18","é") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 3
+    assert add_edge(mut g2,"猫","node-27") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 4
+    assert add_edge(mut g2,"node-19","node-9") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 5
+    assert has_path(g2,"𐍈","node-22") == false
+    assert add_edge(mut g2,"node-16","node-18") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 6
+    assert add_edge(mut g2,"node-20","unknown-a") == issue(2,"unknown-a","")
+    assert node_count(g2) == 32 && edge_count(g2) == 6
+    assert add_edge(mut g2,"a/b","node-27") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 7
+    assert has_path(g2,"node-9","node-31") == false
+    assert add_edge(mut g2,"node-31","node-27") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 8
+    assert topological_sort(g2) == ["node-10","","node-15","node-26","space name","node-16","node-18","é","猫","node-12","é","node-19","node-9","node-13","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b","node-27"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == [("node-18","é"),("node-16","node-18"),("node-9","node-13"),("é","É"),("猫","node-27"),("node-19","node-9"),("node-31","node-27"),("a/b","node-27")]
+    assert add_edge(mut g2,"node-21","unknown-b") == issue(2,"unknown-b","")
+    assert node_count(g2) == 32 && edge_count(g2) == 8
+    assert add_edge(mut g2,"node-12","node-21") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 9
+    assert has_path(g2,"𐍈","unknown-a") == false
+    assert add_edge(mut g2,"é","node-20") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 10
+    assert add_edge(mut g2,"node-29","node-28") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 11
+    assert add_edge(mut g2,"é","node-27") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 12
+    assert has_path(g2,"node-13","é") == false
+    assert add_edge(mut g2,"space name","node-24") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 13
+    assert add_edge(mut g2,"node-26","node-29") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 14
+    assert add_edge(mut g2,"node-13","é") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 15
+    assert has_path(g2,"node-27","猫") == false
+    assert add_edge(mut g2,"unknown-b","猫") == issue(2,"unknown-b","")
+    assert node_count(g2) == 32 && edge_count(g2) == 15
+    assert add_edge(mut g2,"node-26","node-31") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 16
+    assert topological_sort(g2) == ["node-10","","node-15","node-26","space name","node-16","node-18","é","猫","node-12","node-19","node-9","node-13","é","α","node-11","node-31","É","node-29","node-28","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b","node-27"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == [("node-13","é"),("node-26","node-31"),("node-26","node-29"),("space name","node-24"),("node-18","é"),("node-16","node-18"),("node-9","node-13"),("é","node-27"),("é","É"),("猫","node-27"),("node-12","node-21"),("é","node-20"),("node-19","node-9"),("node-31","node-27"),("node-29","node-28"),("a/b","node-27")]
+    assert add_edge(mut g2,"É","a/b") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 17
+    assert has_path(g2,"node-23","α") == false
+    assert add_edge(mut g2,"α","node-22") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 18
+    assert add_edge(mut g2,"node-25","node-21") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 19
+    assert add_edge(mut g2,"node-25","node-31") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 20
+    assert has_path(g2,"node-13","é") == true
+    assert add_edge(mut g2,"猫","node-21") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 21
+    assert add_edge(mut g2,"node-31","space name") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 22
+    assert add_edge(mut g2,"node-31","space name") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 22
+    assert has_path(g2,"node-20","node-21") == false
+    assert add_edge(mut g2,"猫","node-18") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 23
+    assert add_edge(mut g2,"node-25","node-24") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 24
+    assert add_edge(mut g2,"node-18","node-16") == issue(3,"node-18","node-16")
+    assert node_count(g2) == 32 && edge_count(g2) == 24
+    assert topological_sort(g2) == ["node-10","","node-15","node-26","node-16","猫","node-18","é","node-12","node-19","node-9","node-13","é","α","node-11","É","node-29","node-28","node-23","node-20","node-14","node-22","node-17","𐍈","node-25","node-31","space name","node-24","node-21","node-30","a/b","node-27"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == [("node-13","é"),("node-26","node-31"),("node-26","node-29"),("space name","node-24"),("node-18","é"),("node-16","node-18"),("node-9","node-13"),("é","node-27"),("é","É"),("猫","node-27"),("猫","node-18"),("猫","node-21"),("node-12","node-21"),("é","node-20"),("node-19","node-9"),("α","node-22"),("node-31","node-27"),("node-31","space name"),("É","a/b"),("node-29","node-28"),("node-25","node-31"),("node-25","node-24"),("node-25","node-21"),("a/b","node-27")]
+    assert has_path(g2,"猫","node-31") == false
+    assert add_edge(mut g2,"É","node-16") == issue(3,"É","node-16")
+    assert node_count(g2) == 32 && edge_count(g2) == 24
+    assert add_edge(mut g2,"é","É") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 25
+    assert add_edge(mut g2,"node-16","node-10") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 26
+    assert has_path(g2,"node-30","node-22") == false
+    assert add_edge(mut g2,"unknown-b","unknown-b") == issue(4,"unknown-b","")
+    assert node_count(g2) == 32 && edge_count(g2) == 26
+    assert add_edge(mut g2,"node-12","é") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 27
+    assert add_edge(mut g2,"node-27","node-30") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 28
+    assert has_path(g2,"unknown-a","node-26") == false
+    assert add_edge(mut g2,"node-26","node-20") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 29
+    assert add_edge(mut g2,"é","") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 30
+    assert add_edge(mut g2,"a/b","node-18") == issue(3,"a/b","node-18")
+    assert node_count(g2) == 32 && edge_count(g2) == 30
+    assert has_path(g2,"node-22","node-16") == false
+    assert topological_sort(g2) == ["node-15","node-26","node-16","node-10","猫","node-18","é","","node-12","node-19","node-9","node-13","é","α","node-11","É","node-29","node-28","node-23","node-20","node-14","node-22","node-17","𐍈","node-25","node-31","space name","node-24","node-21","a/b","node-27","node-30"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == [("node-13","é"),("node-27","node-30"),("node-26","node-31"),("node-26","node-29"),("node-26","node-20"),("space name","node-24"),("node-18","é"),("node-16","node-10"),("node-16","node-18"),("node-9","node-13"),("é","node-27"),("é",""),("é","É"),("猫","node-27"),("猫","node-18"),("猫","node-21"),("node-12","é"),("node-12","node-21"),("é","É"),("é","node-20"),("node-19","node-9"),("α","node-22"),("node-31","node-27"),("node-31","space name"),("É","a/b"),("node-29","node-28"),("node-25","node-31"),("node-25","node-24"),("node-25","node-21"),("a/b","node-27")]
+    assert add_edge(mut g2,"node-15","unknown-a") == issue(2,"unknown-a","")
+    assert node_count(g2) == 32 && edge_count(g2) == 30
+    assert add_edge(mut g2,"node-26","node-17") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 31
+    assert add_edge(mut g2,"node-22","node-21") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 32
+    assert has_path(g2,"é","node-11") == false
+    assert add_edge(mut g2,"node-21","node-28") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 33
+    assert add_edge(mut g2,"node-26","node-14") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 34
+    assert add_edge(mut g2,"","node-10") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 35
+    assert has_path(g2,"node-10","𐍈") == false
+    assert add_edge(mut g2,"a/b","𐍈") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 36
+    assert add_edge(mut g2,"node-17","a/b") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 37
+    assert add_edge(mut g2,"node-24","node-27") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 38
+    assert has_path(g2,"node-20","node-31") == false
+    assert add_edge(mut g2,"node-9","node-9") == issue(4,"node-9","")
+    assert node_count(g2) == 32 && edge_count(g2) == 38
+    assert topological_sort(g2) == ["node-15","node-26","node-16","猫","node-18","é","","node-10","node-12","node-19","node-9","node-13","é","α","node-11","É","node-29","node-23","node-20","node-14","node-22","node-17","node-25","node-31","space name","node-24","node-21","node-28","a/b","node-27","𐍈","node-30"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == [("node-13","é"),("node-27","node-30"),("","node-10"),("node-26","node-31"),("node-26","node-29"),("node-26","node-20"),("node-26","node-14"),("node-26","node-17"),("space name","node-24"),("node-18","é"),("node-16","node-10"),("node-16","node-18"),("node-9","node-13"),("é","node-27"),("é",""),("é","É"),("猫","node-27"),("猫","node-18"),("猫","node-21"),("node-12","é"),("node-12","node-21"),("é","É"),("é","node-20"),("node-19","node-9"),("α","node-22"),("node-31","node-27"),("node-31","space name"),("É","a/b"),("node-29","node-28"),("node-24","node-27"),("node-22","node-21"),("node-21","node-28"),("node-17","a/b"),("node-25","node-31"),("node-25","node-24"),("node-25","node-21"),("a/b","node-27"),("a/b","𐍈")]
+    assert add_edge(mut g2,"unknown-b","é") == issue(2,"unknown-b","")
+    assert node_count(g2) == 32 && edge_count(g2) == 38
+    assert add_edge(mut g2,"node-27","node-14") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 39
+    assert has_path(g2,"node-31","é") == false
+    assert add_edge(mut g2,"node-23","node-17") == issue(0,"","")
+    assert node_count(g2) == 32 && edge_count(g2) == 40
+    assert topological_sort(g2) == ["node-15","node-26","node-16","猫","node-18","é","","node-10","node-12","node-19","node-9","node-13","é","α","node-11","É","node-29","node-23","node-20","node-22","node-17","node-25","node-31","space name","node-24","node-21","node-28","a/b","node-27","node-14","𐍈","node-30"]
+    assert node_ids(g2) == ["node-10","node-13","node-27","","node-15","node-26","space name","node-18","node-16","node-9","é","猫","node-12","é","node-19","α","node-11","node-28","node-31","É","node-29","node-23","node-24","node-20","node-14","node-22","node-21","node-17","𐍈","node-25","node-30","a/b"]
+    assert edge_snapshot(g2) == [("node-13","é"),("node-27","node-14"),("node-27","node-30"),("","node-10"),("node-26","node-31"),("node-26","node-29"),("node-26","node-20"),("node-26","node-14"),("node-26","node-17"),("space name","node-24"),("node-18","é"),("node-16","node-10"),("node-16","node-18"),("node-9","node-13"),("é","node-27"),("é",""),("é","É"),("猫","node-27"),("猫","node-18"),("猫","node-21"),("node-12","é"),("node-12","node-21"),("é","É"),("é","node-20"),("node-19","node-9"),("α","node-22"),("node-31","node-27"),("node-31","space name"),("É","a/b"),("node-29","node-28"),("node-23","node-17"),("node-24","node-27"),("node-22","node-21"),("node-21","node-28"),("node-17","a/b"),("node-25","node-31"),("node-25","node-24"),("node-25","node-21"),("a/b","node-27"),("a/b","𐍈")]
+    let g3 = initial()
+    assert add_node(mut g3,"chain-0") == issue(0,"","")
+    assert node_count(g3) == 1 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-1") == issue(0,"","")
+    assert node_count(g3) == 2 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-2") == issue(0,"","")
+    assert node_count(g3) == 3 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-3") == issue(0,"","")
+    assert node_count(g3) == 4 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-4") == issue(0,"","")
+    assert node_count(g3) == 5 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-5") == issue(0,"","")
+    assert node_count(g3) == 6 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-6") == issue(0,"","")
+    assert node_count(g3) == 7 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-7") == issue(0,"","")
+    assert node_count(g3) == 8 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-8") == issue(0,"","")
+    assert node_count(g3) == 9 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-9") == issue(0,"","")
+    assert node_count(g3) == 10 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-10") == issue(0,"","")
+    assert node_count(g3) == 11 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-11") == issue(0,"","")
+    assert node_count(g3) == 12 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-12") == issue(0,"","")
+    assert node_count(g3) == 13 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-13") == issue(0,"","")
+    assert node_count(g3) == 14 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-14") == issue(0,"","")
+    assert node_count(g3) == 15 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-15") == issue(0,"","")
+    assert node_count(g3) == 16 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-16") == issue(0,"","")
+    assert node_count(g3) == 17 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-17") == issue(0,"","")
+    assert node_count(g3) == 18 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-18") == issue(0,"","")
+    assert node_count(g3) == 19 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-19") == issue(0,"","")
+    assert node_count(g3) == 20 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-20") == issue(0,"","")
+    assert node_count(g3) == 21 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-21") == issue(0,"","")
+    assert node_count(g3) == 22 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-22") == issue(0,"","")
+    assert node_count(g3) == 23 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-23") == issue(0,"","")
+    assert node_count(g3) == 24 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-24") == issue(0,"","")
+    assert node_count(g3) == 25 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-25") == issue(0,"","")
+    assert node_count(g3) == 26 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-26") == issue(0,"","")
+    assert node_count(g3) == 27 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-27") == issue(0,"","")
+    assert node_count(g3) == 28 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-28") == issue(0,"","")
+    assert node_count(g3) == 29 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-29") == issue(0,"","")
+    assert node_count(g3) == 30 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-30") == issue(0,"","")
+    assert node_count(g3) == 31 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-31") == issue(0,"","")
+    assert node_count(g3) == 32 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-32") == issue(0,"","")
+    assert node_count(g3) == 33 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-33") == issue(0,"","")
+    assert node_count(g3) == 34 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-34") == issue(0,"","")
+    assert node_count(g3) == 35 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-35") == issue(0,"","")
+    assert node_count(g3) == 36 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-36") == issue(0,"","")
+    assert node_count(g3) == 37 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-37") == issue(0,"","")
+    assert node_count(g3) == 38 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-38") == issue(0,"","")
+    assert node_count(g3) == 39 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-39") == issue(0,"","")
+    assert node_count(g3) == 40 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-40") == issue(0,"","")
+    assert node_count(g3) == 41 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-41") == issue(0,"","")
+    assert node_count(g3) == 42 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-42") == issue(0,"","")
+    assert node_count(g3) == 43 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-43") == issue(0,"","")
+    assert node_count(g3) == 44 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-44") == issue(0,"","")
+    assert node_count(g3) == 45 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-45") == issue(0,"","")
+    assert node_count(g3) == 46 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-46") == issue(0,"","")
+    assert node_count(g3) == 47 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-47") == issue(0,"","")
+    assert node_count(g3) == 48 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-48") == issue(0,"","")
+    assert node_count(g3) == 49 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-49") == issue(0,"","")
+    assert node_count(g3) == 50 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-50") == issue(0,"","")
+    assert node_count(g3) == 51 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-51") == issue(0,"","")
+    assert node_count(g3) == 52 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-52") == issue(0,"","")
+    assert node_count(g3) == 53 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-53") == issue(0,"","")
+    assert node_count(g3) == 54 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-54") == issue(0,"","")
+    assert node_count(g3) == 55 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-55") == issue(0,"","")
+    assert node_count(g3) == 56 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-56") == issue(0,"","")
+    assert node_count(g3) == 57 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-57") == issue(0,"","")
+    assert node_count(g3) == 58 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-58") == issue(0,"","")
+    assert node_count(g3) == 59 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-59") == issue(0,"","")
+    assert node_count(g3) == 60 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-60") == issue(0,"","")
+    assert node_count(g3) == 61 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-61") == issue(0,"","")
+    assert node_count(g3) == 62 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-62") == issue(0,"","")
+    assert node_count(g3) == 63 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-63") == issue(0,"","")
+    assert node_count(g3) == 64 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-64") == issue(0,"","")
+    assert node_count(g3) == 65 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-65") == issue(0,"","")
+    assert node_count(g3) == 66 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-66") == issue(0,"","")
+    assert node_count(g3) == 67 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-67") == issue(0,"","")
+    assert node_count(g3) == 68 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-68") == issue(0,"","")
+    assert node_count(g3) == 69 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-69") == issue(0,"","")
+    assert node_count(g3) == 70 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-70") == issue(0,"","")
+    assert node_count(g3) == 71 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-71") == issue(0,"","")
+    assert node_count(g3) == 72 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-72") == issue(0,"","")
+    assert node_count(g3) == 73 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-73") == issue(0,"","")
+    assert node_count(g3) == 74 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-74") == issue(0,"","")
+    assert node_count(g3) == 75 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-75") == issue(0,"","")
+    assert node_count(g3) == 76 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-76") == issue(0,"","")
+    assert node_count(g3) == 77 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-77") == issue(0,"","")
+    assert node_count(g3) == 78 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-78") == issue(0,"","")
+    assert node_count(g3) == 79 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-79") == issue(0,"","")
+    assert node_count(g3) == 80 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-80") == issue(0,"","")
+    assert node_count(g3) == 81 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-81") == issue(0,"","")
+    assert node_count(g3) == 82 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-82") == issue(0,"","")
+    assert node_count(g3) == 83 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-83") == issue(0,"","")
+    assert node_count(g3) == 84 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-84") == issue(0,"","")
+    assert node_count(g3) == 85 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-85") == issue(0,"","")
+    assert node_count(g3) == 86 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-86") == issue(0,"","")
+    assert node_count(g3) == 87 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-87") == issue(0,"","")
+    assert node_count(g3) == 88 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-88") == issue(0,"","")
+    assert node_count(g3) == 89 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-89") == issue(0,"","")
+    assert node_count(g3) == 90 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-90") == issue(0,"","")
+    assert node_count(g3) == 91 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-91") == issue(0,"","")
+    assert node_count(g3) == 92 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-92") == issue(0,"","")
+    assert node_count(g3) == 93 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-93") == issue(0,"","")
+    assert node_count(g3) == 94 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-94") == issue(0,"","")
+    assert node_count(g3) == 95 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-95") == issue(0,"","")
+    assert node_count(g3) == 96 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-96") == issue(0,"","")
+    assert node_count(g3) == 97 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-97") == issue(0,"","")
+    assert node_count(g3) == 98 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-98") == issue(0,"","")
+    assert node_count(g3) == 99 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-99") == issue(0,"","")
+    assert node_count(g3) == 100 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-100") == issue(0,"","")
+    assert node_count(g3) == 101 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-101") == issue(0,"","")
+    assert node_count(g3) == 102 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-102") == issue(0,"","")
+    assert node_count(g3) == 103 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-103") == issue(0,"","")
+    assert node_count(g3) == 104 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-104") == issue(0,"","")
+    assert node_count(g3) == 105 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-105") == issue(0,"","")
+    assert node_count(g3) == 106 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-106") == issue(0,"","")
+    assert node_count(g3) == 107 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-107") == issue(0,"","")
+    assert node_count(g3) == 108 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-108") == issue(0,"","")
+    assert node_count(g3) == 109 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-109") == issue(0,"","")
+    assert node_count(g3) == 110 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-110") == issue(0,"","")
+    assert node_count(g3) == 111 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-111") == issue(0,"","")
+    assert node_count(g3) == 112 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-112") == issue(0,"","")
+    assert node_count(g3) == 113 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-113") == issue(0,"","")
+    assert node_count(g3) == 114 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-114") == issue(0,"","")
+    assert node_count(g3) == 115 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-115") == issue(0,"","")
+    assert node_count(g3) == 116 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-116") == issue(0,"","")
+    assert node_count(g3) == 117 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-117") == issue(0,"","")
+    assert node_count(g3) == 118 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-118") == issue(0,"","")
+    assert node_count(g3) == 119 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-119") == issue(0,"","")
+    assert node_count(g3) == 120 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-120") == issue(0,"","")
+    assert node_count(g3) == 121 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-121") == issue(0,"","")
+    assert node_count(g3) == 122 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-122") == issue(0,"","")
+    assert node_count(g3) == 123 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-123") == issue(0,"","")
+    assert node_count(g3) == 124 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-124") == issue(0,"","")
+    assert node_count(g3) == 125 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-125") == issue(0,"","")
+    assert node_count(g3) == 126 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-126") == issue(0,"","")
+    assert node_count(g3) == 127 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-127") == issue(0,"","")
+    assert node_count(g3) == 128 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-128") == issue(0,"","")
+    assert node_count(g3) == 129 && edge_count(g3) == 0
+    assert add_node(mut g3,"chain-129") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 0
+    assert add_edge(mut g3,"chain-0","chain-1") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 1
+    assert add_edge(mut g3,"chain-1","chain-2") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 2
+    assert add_edge(mut g3,"chain-2","chain-3") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 3
+    assert add_edge(mut g3,"chain-3","chain-4") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 4
+    assert add_edge(mut g3,"chain-4","chain-5") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 5
+    assert add_edge(mut g3,"chain-5","chain-6") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 6
+    assert add_edge(mut g3,"chain-6","chain-7") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 7
+    assert add_edge(mut g3,"chain-7","chain-8") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 8
+    assert add_edge(mut g3,"chain-8","chain-9") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 9
+    assert add_edge(mut g3,"chain-9","chain-10") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 10
+    assert add_edge(mut g3,"chain-10","chain-11") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 11
+    assert add_edge(mut g3,"chain-11","chain-12") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 12
+    assert add_edge(mut g3,"chain-12","chain-13") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 13
+    assert add_edge(mut g3,"chain-13","chain-14") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 14
+    assert add_edge(mut g3,"chain-14","chain-15") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 15
+    assert add_edge(mut g3,"chain-15","chain-16") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 16
+    assert add_edge(mut g3,"chain-16","chain-17") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 17
+    assert add_edge(mut g3,"chain-17","chain-18") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 18
+    assert add_edge(mut g3,"chain-18","chain-19") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 19
+    assert add_edge(mut g3,"chain-19","chain-20") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 20
+    assert add_edge(mut g3,"chain-20","chain-21") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 21
+    assert add_edge(mut g3,"chain-21","chain-22") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 22
+    assert add_edge(mut g3,"chain-22","chain-23") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 23
+    assert add_edge(mut g3,"chain-23","chain-24") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 24
+    assert add_edge(mut g3,"chain-24","chain-25") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 25
+    assert add_edge(mut g3,"chain-25","chain-26") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 26
+    assert add_edge(mut g3,"chain-26","chain-27") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 27
+    assert add_edge(mut g3,"chain-27","chain-28") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 28
+    assert add_edge(mut g3,"chain-28","chain-29") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 29
+    assert add_edge(mut g3,"chain-29","chain-30") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 30
+    assert add_edge(mut g3,"chain-30","chain-31") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 31
+    assert add_edge(mut g3,"chain-31","chain-32") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 32
+    assert add_edge(mut g3,"chain-32","chain-33") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 33
+    assert add_edge(mut g3,"chain-33","chain-34") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 34
+    assert add_edge(mut g3,"chain-34","chain-35") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 35
+    assert add_edge(mut g3,"chain-35","chain-36") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 36
+    assert add_edge(mut g3,"chain-36","chain-37") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 37
+    assert add_edge(mut g3,"chain-37","chain-38") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 38
+    assert add_edge(mut g3,"chain-38","chain-39") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 39
+    assert add_edge(mut g3,"chain-39","chain-40") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 40
+    assert add_edge(mut g3,"chain-40","chain-41") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 41
+    assert add_edge(mut g3,"chain-41","chain-42") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 42
+    assert add_edge(mut g3,"chain-42","chain-43") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 43
+    assert add_edge(mut g3,"chain-43","chain-44") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 44
+    assert add_edge(mut g3,"chain-44","chain-45") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 45
+    assert add_edge(mut g3,"chain-45","chain-46") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 46
+    assert add_edge(mut g3,"chain-46","chain-47") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 47
+    assert add_edge(mut g3,"chain-47","chain-48") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 48
+    assert add_edge(mut g3,"chain-48","chain-49") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 49
+    assert add_edge(mut g3,"chain-49","chain-50") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 50
+    assert add_edge(mut g3,"chain-50","chain-51") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 51
+    assert add_edge(mut g3,"chain-51","chain-52") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 52
+    assert add_edge(mut g3,"chain-52","chain-53") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 53
+    assert add_edge(mut g3,"chain-53","chain-54") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 54
+    assert add_edge(mut g3,"chain-54","chain-55") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 55
+    assert add_edge(mut g3,"chain-55","chain-56") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 56
+    assert add_edge(mut g3,"chain-56","chain-57") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 57
+    assert add_edge(mut g3,"chain-57","chain-58") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 58
+    assert add_edge(mut g3,"chain-58","chain-59") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 59
+    assert add_edge(mut g3,"chain-59","chain-60") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 60
+    assert add_edge(mut g3,"chain-60","chain-61") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 61
+    assert add_edge(mut g3,"chain-61","chain-62") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 62
+    assert add_edge(mut g3,"chain-62","chain-63") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 63
+    assert add_edge(mut g3,"chain-63","chain-64") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 64
+    assert add_edge(mut g3,"chain-64","chain-65") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 65
+    assert add_edge(mut g3,"chain-65","chain-66") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 66
+    assert add_edge(mut g3,"chain-66","chain-67") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 67
+    assert add_edge(mut g3,"chain-67","chain-68") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 68
+    assert add_edge(mut g3,"chain-68","chain-69") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 69
+    assert add_edge(mut g3,"chain-69","chain-70") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 70
+    assert add_edge(mut g3,"chain-70","chain-71") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 71
+    assert add_edge(mut g3,"chain-71","chain-72") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 72
+    assert add_edge(mut g3,"chain-72","chain-73") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 73
+    assert add_edge(mut g3,"chain-73","chain-74") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 74
+    assert add_edge(mut g3,"chain-74","chain-75") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 75
+    assert add_edge(mut g3,"chain-75","chain-76") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 76
+    assert add_edge(mut g3,"chain-76","chain-77") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 77
+    assert add_edge(mut g3,"chain-77","chain-78") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 78
+    assert add_edge(mut g3,"chain-78","chain-79") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 79
+    assert add_edge(mut g3,"chain-79","chain-80") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 80
+    assert add_edge(mut g3,"chain-80","chain-81") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 81
+    assert add_edge(mut g3,"chain-81","chain-82") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 82
+    assert add_edge(mut g3,"chain-82","chain-83") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 83
+    assert add_edge(mut g3,"chain-83","chain-84") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 84
+    assert add_edge(mut g3,"chain-84","chain-85") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 85
+    assert add_edge(mut g3,"chain-85","chain-86") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 86
+    assert add_edge(mut g3,"chain-86","chain-87") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 87
+    assert add_edge(mut g3,"chain-87","chain-88") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 88
+    assert add_edge(mut g3,"chain-88","chain-89") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 89
+    assert add_edge(mut g3,"chain-89","chain-90") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 90
+    assert add_edge(mut g3,"chain-90","chain-91") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 91
+    assert add_edge(mut g3,"chain-91","chain-92") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 92
+    assert add_edge(mut g3,"chain-92","chain-93") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 93
+    assert add_edge(mut g3,"chain-93","chain-94") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 94
+    assert add_edge(mut g3,"chain-94","chain-95") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 95
+    assert add_edge(mut g3,"chain-95","chain-96") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 96
+    assert add_edge(mut g3,"chain-96","chain-97") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 97
+    assert add_edge(mut g3,"chain-97","chain-98") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 98
+    assert add_edge(mut g3,"chain-98","chain-99") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 99
+    assert add_edge(mut g3,"chain-99","chain-100") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 100
+    assert add_edge(mut g3,"chain-100","chain-101") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 101
+    assert add_edge(mut g3,"chain-101","chain-102") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 102
+    assert add_edge(mut g3,"chain-102","chain-103") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 103
+    assert add_edge(mut g3,"chain-103","chain-104") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 104
+    assert add_edge(mut g3,"chain-104","chain-105") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 105
+    assert add_edge(mut g3,"chain-105","chain-106") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 106
+    assert add_edge(mut g3,"chain-106","chain-107") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 107
+    assert add_edge(mut g3,"chain-107","chain-108") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 108
+    assert add_edge(mut g3,"chain-108","chain-109") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 109
+    assert add_edge(mut g3,"chain-109","chain-110") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 110
+    assert add_edge(mut g3,"chain-110","chain-111") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 111
+    assert add_edge(mut g3,"chain-111","chain-112") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 112
+    assert add_edge(mut g3,"chain-112","chain-113") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 113
+    assert add_edge(mut g3,"chain-113","chain-114") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 114
+    assert add_edge(mut g3,"chain-114","chain-115") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 115
+    assert add_edge(mut g3,"chain-115","chain-116") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 116
+    assert add_edge(mut g3,"chain-116","chain-117") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 117
+    assert add_edge(mut g3,"chain-117","chain-118") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 118
+    assert add_edge(mut g3,"chain-118","chain-119") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 119
+    assert add_edge(mut g3,"chain-119","chain-120") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 120
+    assert add_edge(mut g3,"chain-120","chain-121") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 121
+    assert add_edge(mut g3,"chain-121","chain-122") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 122
+    assert add_edge(mut g3,"chain-122","chain-123") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 123
+    assert add_edge(mut g3,"chain-123","chain-124") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 124
+    assert add_edge(mut g3,"chain-124","chain-125") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 125
+    assert add_edge(mut g3,"chain-125","chain-126") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 126
+    assert add_edge(mut g3,"chain-126","chain-127") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 127
+    assert add_edge(mut g3,"chain-127","chain-128") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 128
+    assert add_edge(mut g3,"chain-128","chain-129") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 129
+    assert has_path(g3,"chain-0","chain-129") == true
+    assert has_path(g3,"chain-129","chain-0") == false
+    assert has_path(g3,"chain-33","chain-33") == true
+    assert has_path(g3,"unknown","unknown") == true
+    assert add_edge(mut g3,"chain-129","chain-0") == issue(3,"chain-129","chain-0")
+    assert node_count(g3) == 130 && edge_count(g3) == 129
+    assert add_edge(mut g3,"chain-0","chain-1") == issue(0,"","")
+    assert node_count(g3) == 130 && edge_count(g3) == 129
+    assert topological_sort(g3) == ["chain-0","chain-1","chain-2","chain-3","chain-4","chain-5","chain-6","chain-7","chain-8","chain-9","chain-10","chain-11","chain-12","chain-13","chain-14","chain-15","chain-16","chain-17","chain-18","chain-19","chain-20","chain-21","chain-22","chain-23","chain-24","chain-25","chain-26","chain-27","chain-28","chain-29","chain-30","chain-31","chain-32","chain-33","chain-34","chain-35","chain-36","chain-37","chain-38","chain-39","chain-40","chain-41","chain-42","chain-43","chain-44","chain-45","chain-46","chain-47","chain-48","chain-49","chain-50","chain-51","chain-52","chain-53","chain-54","chain-55","chain-56","chain-57","chain-58","chain-59","chain-60","chain-61","chain-62","chain-63","chain-64","chain-65","chain-66","chain-67","chain-68","chain-69","chain-70","chain-71","chain-72","chain-73","chain-74","chain-75","chain-76","chain-77","chain-78","chain-79","chain-80","chain-81","chain-82","chain-83","chain-84","chain-85","chain-86","chain-87","chain-88","chain-89","chain-90","chain-91","chain-92","chain-93","chain-94","chain-95","chain-96","chain-97","chain-98","chain-99","chain-100","chain-101","chain-102","chain-103","chain-104","chain-105","chain-106","chain-107","chain-108","chain-109","chain-110","chain-111","chain-112","chain-113","chain-114","chain-115","chain-116","chain-117","chain-118","chain-119","chain-120","chain-121","chain-122","chain-123","chain-124","chain-125","chain-126","chain-127","chain-128","chain-129"]
+    assert node_ids(g3) == ["chain-0","chain-1","chain-2","chain-3","chain-4","chain-5","chain-6","chain-7","chain-8","chain-9","chain-10","chain-11","chain-12","chain-13","chain-14","chain-15","chain-16","chain-17","chain-18","chain-19","chain-20","chain-21","chain-22","chain-23","chain-24","chain-25","chain-26","chain-27","chain-28","chain-29","chain-30","chain-31","chain-32","chain-33","chain-34","chain-35","chain-36","chain-37","chain-38","chain-39","chain-40","chain-41","chain-42","chain-43","chain-44","chain-45","chain-46","chain-47","chain-48","chain-49","chain-50","chain-51","chain-52","chain-53","chain-54","chain-55","chain-56","chain-57","chain-58","chain-59","chain-60","chain-61","chain-62","chain-63","chain-64","chain-65","chain-66","chain-67","chain-68","chain-69","chain-70","chain-71","chain-72","chain-73","chain-74","chain-75","chain-76","chain-77","chain-78","chain-79","chain-80","chain-81","chain-82","chain-83","chain-84","chain-85","chain-86","chain-87","chain-88","chain-89","chain-90","chain-91","chain-92","chain-93","chain-94","chain-95","chain-96","chain-97","chain-98","chain-99","chain-100","chain-101","chain-102","chain-103","chain-104","chain-105","chain-106","chain-107","chain-108","chain-109","chain-110","chain-111","chain-112","chain-113","chain-114","chain-115","chain-116","chain-117","chain-118","chain-119","chain-120","chain-121","chain-122","chain-123","chain-124","chain-125","chain-126","chain-127","chain-128","chain-129"]
+    assert edge_snapshot(g3) == [("chain-0","chain-1"),("chain-1","chain-2"),("chain-2","chain-3"),("chain-3","chain-4"),("chain-4","chain-5"),("chain-5","chain-6"),("chain-6","chain-7"),("chain-7","chain-8"),("chain-8","chain-9"),("chain-9","chain-10"),("chain-10","chain-11"),("chain-11","chain-12"),("chain-12","chain-13"),("chain-13","chain-14"),("chain-14","chain-15"),("chain-15","chain-16"),("chain-16","chain-17"),("chain-17","chain-18"),("chain-18","chain-19"),("chain-19","chain-20"),("chain-20","chain-21"),("chain-21","chain-22"),("chain-22","chain-23"),("chain-23","chain-24"),("chain-24","chain-25"),("chain-25","chain-26"),("chain-26","chain-27"),("chain-27","chain-28"),("chain-28","chain-29"),("chain-29","chain-30"),("chain-30","chain-31"),("chain-31","chain-32"),("chain-32","chain-33"),("chain-33","chain-34"),("chain-34","chain-35"),("chain-35","chain-36"),("chain-36","chain-37"),("chain-37","chain-38"),("chain-38","chain-39"),("chain-39","chain-40"),("chain-40","chain-41"),("chain-41","chain-42"),("chain-42","chain-43"),("chain-43","chain-44"),("chain-44","chain-45"),("chain-45","chain-46"),("chain-46","chain-47"),("chain-47","chain-48"),("chain-48","chain-49"),("chain-49","chain-50"),("chain-50","chain-51"),("chain-51","chain-52"),("chain-52","chain-53"),("chain-53","chain-54"),("chain-54","chain-55"),("chain-55","chain-56"),("chain-56","chain-57"),("chain-57","chain-58"),("chain-58","chain-59"),("chain-59","chain-60"),("chain-60","chain-61"),("chain-61","chain-62"),("chain-62","chain-63"),("chain-63","chain-64"),("chain-64","chain-65"),("chain-65","chain-66"),("chain-66","chain-67"),("chain-67","chain-68"),("chain-68","chain-69"),("chain-69","chain-70"),("chain-70","chain-71"),("chain-71","chain-72"),("chain-72","chain-73"),("chain-73","chain-74"),("chain-74","chain-75"),("chain-75","chain-76"),("chain-76","chain-77"),("chain-77","chain-78"),("chain-78","chain-79"),("chain-79","chain-80"),("chain-80","chain-81"),("chain-81","chain-82"),("chain-82","chain-83"),("chain-83","chain-84"),("chain-84","chain-85"),("chain-85","chain-86"),("chain-86","chain-87"),("chain-87","chain-88"),("chain-88","chain-89"),("chain-89","chain-90"),("chain-90","chain-91"),("chain-91","chain-92"),("chain-92","chain-93"),("chain-93","chain-94"),("chain-94","chain-95"),("chain-95","chain-96"),("chain-96","chain-97"),("chain-97","chain-98"),("chain-98","chain-99"),("chain-99","chain-100"),("chain-100","chain-101"),("chain-101","chain-102"),("chain-102","chain-103"),("chain-103","chain-104"),("chain-104","chain-105"),("chain-105","chain-106"),("chain-106","chain-107"),("chain-107","chain-108"),("chain-108","chain-109"),("chain-109","chain-110"),("chain-110","chain-111"),("chain-111","chain-112"),("chain-112","chain-113"),("chain-113","chain-114"),("chain-114","chain-115"),("chain-115","chain-116"),("chain-116","chain-117"),("chain-117","chain-118"),("chain-118","chain-119"),("chain-119","chain-120"),("chain-120","chain-121"),("chain-121","chain-122"),("chain-122","chain-123"),("chain-123","chain-124"),("chain-124","chain-125"),("chain-125","chain-126"),("chain-126","chain-127"),("chain-127","chain-128"),("chain-128","chain-129")]
+}
