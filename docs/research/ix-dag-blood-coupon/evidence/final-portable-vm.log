@@ -1,0 +1,191 @@
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+mutant-cycle-omitted engine=vm exit=1
+query-v2 test scope=workspace
+model.IX 400 edge proposals and reachability atomicity (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.IX 400 edge proposals and reachability atomicity' --engine vm
+  stack:
+  model:model.IX 400 edge proposals and reachability atomicity
+    local0 = {1 fields}
+    local1 = [400 items]
+    local2 = 20
+    local3 = 400
+    local4 = 21
+    local5 = 12353
+    local6 = 12353
+    local7 = 1
+    local8 = 1
+    local9 = 0
+    local10 = 4
+    local11 = 1
+    local12 = false
+    arg15 = {2 fields}
+    arg16 = {2 fields}
+  entry.report
+    idx = 0
+model.matched hot-loop computation checksum (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 38784 != 40755
+  rerun: blood test 'model.matched hot-loop computation checksum' --engine vm
+  stack:
+  model:model.matched hot-loop computation checksum
+    local0 = {1 fields}
+    local1 = {1 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-duplicate-rejected engine=vm exit=1
+query-v2 test scope=workspace
+model.IX 400 edge proposals and reachability atomicity (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.IX 400 edge proposals and reachability atomicity' --engine vm
+  stack:
+  model:model.IX 400 edge proposals and reachability atomicity
+    local0 = {1 fields}
+    local1 = [400 items]
+    local2 = 17
+    local3 = 400
+    local4 = 18
+    local5 = 532737
+    local6 = 532737
+    local7 = 1
+    local8 = 0
+    local9 = 1
+    local10 = 0
+    local11 = 1
+    local12 = true
+    arg15 = {2 fields}
+    arg16 = {2 fields}
+  entry.report
+    idx = 0
+model.matched hot-loop computation checksum (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 44019 != 40755
+  rerun: blood test 'model.matched hot-loop computation checksum' --engine vm
+  stack:
+  model:model.matched hot-loop computation checksum
+    local0 = {1 fields}
+    local1 = {1 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-missing-endpoint-order engine=vm exit=1
+query-v2 test scope=workspace
+model.IX 400 edge proposals and reachability atomicity (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.IX 400 edge proposals and reachability atomicity' --engine vm
+  stack:
+  model:model.IX 400 edge proposals and reachability atomicity
+    local0 = {1 fields}
+    local1 = [400 items]
+    local2 = 12
+    local3 = 400
+    local4 = 13
+    local5 = 2240
+    local6 = 2240
+    local7 = 0
+    local8 = 3
+    local9 = 0
+    local10 = 2
+    local11 = 0
+    local12 = false
+    arg15 = {2 fields}
+    arg16 = {2 fields}
+  entry.report
+    idx = 0
+model.matched hot-loop computation checksum (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 42030 != 40755
+  rerun: blood test 'model.matched hot-loop computation checksum' --engine vm
+  stack:
+  model:model.matched hot-loop computation checksum
+    local0 = {1 fields}
+    local1 = {1 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-reflexivity-lost engine=vm exit=1
+query-v2 test scope=workspace
+model.IX 400 edge proposals and reachability atomicity (depth 0, Direct) vm
+  fail cases=1: assertion_failed: false != true
+  rerun: blood test 'model.IX 400 edge proposals and reachability atomicity' --engine vm
+  stack:
+  model:model.IX 400 edge proposals and reachability atomicity
+    local0 = {1 fields}
+    local1 = [400 items]
+    local2 = 0
+    local3 = 400
+    local4 = 1
+    local5 = 525312
+    local6 = 525312
+    local7 = 0
+    local8 = 0
+    local9 = 0
+    local10 = 1
+    local11 = 0
+    local12 = true
+  entry.report
+    idx = 0
+model.matched hot-loop computation checksum (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 40655 != 40755
+  rerun: blood test 'model.matched hot-loop computation checksum' --engine vm
+  stack:
+  model:model.matched hot-loop computation checksum
+    local0 = {1 fields}
+    local1 = {1 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-self-misclassified engine=vm exit=1
+query-v2 test scope=workspace
+model.IX 400 edge proposals and reachability atomicity (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.IX 400 edge proposals and reachability atomicity' --engine vm
+  stack:
+  model:model.IX 400 edge proposals and reachability atomicity
+    local0 = {1 fields}
+    local1 = [400 items]
+    local2 = 0
+    local3 = 400
+    local4 = 1
+    local5 = 525312
+    local6 = 525312
+    local7 = 0
+    local8 = 0
+    local9 = 0
+    local10 = 1
+    local11 = 0
+    local12 = true
+    arg15 = {2 fields}
+    arg16 = {2 fields}
+  entry.report
+    idx = 0
+model.matched hot-loop computation checksum (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 45855 != 40755
+  rerun: blood test 'model.matched hot-loop computation checksum' --engine vm
+  stack:
+  model:model.matched hot-loop computation checksum
+    local0 = {1 fields}
+    local1 = {1 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-topo-last-ready engine=vm exit=1
+query-v2 test scope=workspace
+model.IX 150 insertion-order deterministic topological schedules (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 36 != 6
+  rerun: blood test 'model.IX 150 insertion-order deterministic topological schedules' --engine vm
+  stack:
+  model:model.IX 150 insertion-order deterministic topological schedules
+    local0 = {1 fields}
+    local1 = [150 items]
+    local2 = 0
+    local3 = 150
+    local4 = 1
+    local5 = 3072
+    local6 = 3072
+    local7 = 0
+    local8 = 0
+    local9 = 6
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=2 failed=1 skipped=0 refused=0
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+ok: check

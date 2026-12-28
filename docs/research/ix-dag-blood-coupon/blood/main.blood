@@ -1,0 +1,97 @@
+namespace model
+
+// Bounded research projection: nodes 0,1,2 exist, id3 is unknown.
+// Six directed edge bits in order 01,02,10,12,20,21.
+// Result codes: 0 OK, 1 SelfLoop, 2 missing from, 3 missing to, 4 CycleDetected.
+@derive(Copy, Eq)
+pub struct EdgeResult { code: u64, mask: u64 }
+
+fn edge_bit(a: u64, b: u64) -> u64 {
+    if a >= 3 || b >= 3 || a == b { return 0 }
+    let i = a * 2 + (if b < a { b } else { b - 1 })
+    1 << i
+}
+
+pub fn path(mask: u64, a: u64, b: u64) -> bool {
+    if a == b { return true }
+    if a >= 3 || b >= 3 { return false }
+    let reached: u64 = 1 << a
+    for pass: u64 in 0..3 {
+        for from: u64 in 0..3 {
+            if (reached & (1 << from)) != 0 {
+                for to: u64 in 0..3 {
+                    if (mask & edge_bit(from,to)) != 0 { reached = reached | (1 << to) }
+                }
+            }
+        }
+    }
+    (reached & (1 << b)) != 0
+}
+
+pub fn add_edge(mask: u64, a: u64, b: u64) -> EdgeResult {
+    if a == b { return EdgeResult { code: 1, mask } }
+    if a >= 3 { return EdgeResult { code: 2, mask } }
+    if b >= 3 { return EdgeResult { code: 3, mask } }
+    if path(mask,b,a) { return EdgeResult { code: 4, mask } }
+    EdgeResult { code: 0, mask: mask | edge_bit(a,b) }
+}
+
+fn insertion(order: u64) -> [u64; 3] {
+    match order {
+        0 => [0,1,2],
+        1 => [0,2,1],
+        2 => [1,0,2],
+        3 => [1,2,0],
+        4 => [2,0,1],
+        _ => [2,1,0],
+    }
+}
+
+pub fn topological(mask: u64, order: u64) -> u64 {
+    let insertion_order = insertion(order)
+    let done: u64 = 0
+    let out: u64 = 0
+    for slot: u64 in 0..3 {
+        let pick: u64 = 3
+        for i: u64 in 0..3 {
+            let node = insertion_order[i]
+            if (done & (1 << node)) != 0 { continue }
+            let blocked = false
+            for pred: u64 in 0..3 {
+                if (mask & edge_bit(pred,node)) != 0 && (done & (1 << pred)) == 0 { blocked = true }
+            }
+            if !blocked && pick == 3 { pick = node }
+        }
+        if pick == 3 { return 64 }
+        done = done | (1 << pick)
+        out = out * 4 + pick
+    }
+    out
+}
+
+test "IX 400 edge proposals and reachability atomicity" {
+    let cases = observed_transitions()
+    assert cases.len() == 400
+    for row in cases {
+        let mask = row & 63
+        let a = (row >> 6) & 3
+        let b = (row >> 8) & 3
+        let code = (row >> 10) & 7
+        let after = (row >> 13) & 63
+        let has = ((row >> 19) & 1) == 1
+        assert path(mask,a,b) == has
+        assert add_edge(mask,a,b) == EdgeResult { code, mask: after }
+        if code != 0 { assert after == mask }
+    }
+}
+
+test "IX 150 insertion-order deterministic topological schedules" {
+    let cases = observed_topological()
+    assert cases.len() == 150
+    for row in cases {
+        let mask = row & 63
+        let order = (row >> 6) & 7
+        let output = (row >> 9) & 63
+        assert topological(mask,order) == output
+    }
+}
