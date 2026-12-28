@@ -38,6 +38,9 @@ for i in 0 1 2 3 4 5; do
   observed=$?
   set -e
   printf "mutant=%s abstract_exit=%s observed_exit=%s\n" "$i" "$abstract" "$observed"
+  if test "$ENGINE" = native; then
+    cat "$D/abstract-$i.log" "$D/observed-$i.log"
+  fi
   test "$abstract" = 1
   grep -q assertion_failed "$D/abstract-$i.log"
   if test "$i" = 2; then test "$observed" = 0; else test "$observed" = 1; fi
