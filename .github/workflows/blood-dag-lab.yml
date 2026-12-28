@@ -1,0 +1,70 @@
+# Proposed research-only PR workflow; do not merge into default branch.
+name: Blood DAG parity research
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'docs/research/ix-dag-blood-coupon/**'
+      - '.github/workflows/blood-dag-lab.yml'
+permissions:
+  contents: read
+jobs:
+  bounded-dag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    if: >-
+      github.repository == 'GuitarAlchemist/ix' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'research/ix-dag-blood-coupon'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Verify existing toolchains and exact research inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          grep -qw avx2 /proc/cpuinfo
+          grep -qw bmi2 /proc/cpuinfo
+          rustc --version
+          PATH=/usr/bin:/bin clang --version
+          major=$(PATH=/usr/bin:/bin clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\1/p')
+          test -n "$major" && test "$major" -ge 16
+          getconf GNU_LIBC_VERSION
+          test "$(df -B1 --output=avail . | tail -1)" -gt 1000000000
+          d="$RUNNER_TEMP/ix-dag-blood-pinned"
+          mkdir "$d"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 \
+            -o "$d/blood.tar.gz" \
+            https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+          test "$(stat -c %s "$d/blood.tar.gz")" = 140098080
+          echo "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  $d/blood.tar.gz" | sha256sum -c -
+          tar -xzf "$d/blood.tar.gz" -C "$d" --no-same-owner --no-same-permissions
+          echo "1b4f8035447afe307ce1c48239579948ddab8b0014e09f44661e7eafd63192de  $d/blood" | sha256sum -c -
+          "$d/blood" --version
+          test "$(sha256sum crates/ix-pipeline/src/dag.rs | cut -d' ' -f1)" = b2bf8462f9a266bd32de0555b3c5dd7abea68cd704a5ad538e136fd53cd745e5
+          cd docs/research/ix-dag-blood-coupon
+          sha256sum -c SHA256SUMS
+          t=$(mktemp -d)
+          trap 'rm -rf "$t"' EXIT
+          mkdir "$t/blood"
+          cp generate-fixtures.py "$t/"
+          python3 -B "$t/generate-fixtures.py"
+          cmp transitions.csv "$t/transitions.csv"
+          cmp topological.csv "$t/topological.csv"
+          cmp blood/fixtures.blood "$t/blood/fixtures.blood"
+      - name: Actual pinned Rust reference and six mutations
+        shell: bash
+        run: sh docs/research/ix-dag-blood-coupon/replay-rust.sh crates/ix-pipeline/src/dag.rs
+      - name: Actual Blood VM and native parity and six mutations
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh docs/research/ix-dag-blood-coupon/replay-blood.sh "$RUNNER_TEMP/ix-dag-blood-pinned/blood" vm
+          sh docs/research/ix-dag-blood-coupon/replay-blood.sh "$RUNNER_TEMP/ix-dag-blood-pinned/blood" native
+      - name: Matched bitset hot-loop benchmark (not production IX speed)
+        shell: bash
+        run: python3 -B docs/research/ix-dag-blood-coupon/benchmark.py crates/ix-pipeline/src/dag.rs "$RUNNER_TEMP/ix-dag-blood-pinned/blood"
