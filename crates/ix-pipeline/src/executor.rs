@@ -112,15 +112,98 @@ impl PipelineCache for NoCache {
     fn set(&self, _key: &str, _value: &Value) {}
 }
 
-/// Execute a pipeline DAG.
-///
-/// Runs nodes level-by-level. Within each level, nodes execute in parallel
-/// using std threads (no async runtime required).
+/// Terminal classification without input/output data or free-form error text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StageFailureKind {
+    MissingInput,
+    NodeFailed,
+    ComputeError,
+    EmptyPipeline,
+}
+
+/// Actual stage lifecycle, emitted synchronously by the executor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StagePhase {
+    Started,
+    Computed { duration: Duration },
+    CacheHit,
+    Failed(StageFailureKind),
+}
+
+/// Observation only. Sequence is per invocation; elapsed is measured monotonic time.
+/// A caller may attach a run identity and its own receipt integrity envelope.
+/// Node IDs are caller-controlled and may contain private text. This is an internal
+/// observation hook, not telemetry or a sandbox. An external sink must allowlist
+/// or redact IDs before export; the executor performs no export.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PipelineStageEvent {
+    pub sequence: u64,
+    pub node_id: NodeId,
+    pub elapsed: Duration,
+    pub phase: StagePhase,
+}
+
+fn stage_failure(error: &PipelineError) -> StageFailureKind {
+    match error {
+        PipelineError::MissingInput { .. } => StageFailureKind::MissingInput,
+        PipelineError::NodeFailed(..) => StageFailureKind::NodeFailed,
+        PipelineError::ComputeError(..) => StageFailureKind::ComputeError,
+        PipelineError::EmptyPipeline => StageFailureKind::EmptyPipeline,
+    }
+}
+
+fn notify_stage(
+    observer: &mut Option<&mut dyn FnMut(PipelineStageEvent)>,
+    sequence: &mut u64,
+    start: Instant,
+    id: &NodeId,
+    phase: StagePhase,
+) {
+    if let Some(sink) = observer.as_deref_mut() {
+        *sequence += 1;
+        sink(PipelineStageEvent {
+            sequence: *sequence,
+            node_id: id.clone(),
+            elapsed: start.elapsed(),
+            phase,
+        });
+    }
+}
+
+/// Execute a pipeline DAG with the existing unobserved API.
 pub fn execute(
     dag: &Dag<PipelineNode>,
     initial_inputs: &HashMap<String, Value>,
     cache: &dyn PipelineCache,
 ) -> Result<PipelineResult, PipelineError> {
+    execute_inner(dag, initial_inputs, cache, None)
+}
+
+/// Execute the same DAG and emit actual lifecycle events as it runs.
+/// Cache hits report their own outcome; they do not imply recomputation.
+/// The sink is called outside output locks, in the caller thread, and must not
+/// panic or perform unbounded work. It cannot choose a node, mutate the DAG,
+/// change inputs, or cause a retry through this API.
+/// This is not a sandbox: a callback can still block, panic, or mutate its captured
+/// state. An empty DAG returns EmptyPipeline without stage events; execution
+/// errors are classified as the actual returned error (compute closures are
+/// wrapped as NodeFailed by execute_node).
+pub fn execute_observed(
+    dag: &Dag<PipelineNode>,
+    initial_inputs: &HashMap<String, Value>,
+    cache: &dyn PipelineCache,
+    observer: &mut dyn FnMut(PipelineStageEvent),
+) -> Result<PipelineResult, PipelineError> {
+    execute_inner(dag, initial_inputs, cache, Some(observer))
+}
+
+fn execute_inner(
+    dag: &Dag<PipelineNode>,
+    initial_inputs: &HashMap<String, Value>,
+    cache: &dyn PipelineCache,
+    mut observer: Option<&mut dyn FnMut(PipelineStageEvent)>,
+) -> Result<PipelineResult, PipelineError> {
+    let mut sequence = 0;
     let start = Instant::now();
     let levels = dag.parallel_levels();
 
@@ -145,77 +228,38 @@ pub fn execute(
         let level_ids: Vec<NodeId> = level.iter().map(|id| (*id).clone()).collect();
         execution_order.push(level_ids.clone());
 
-        if level.len() == 1 {
-            // Single node — run directly (no thread overhead)
-            let id = level[0];
+        // The previous level-map path also executed its compute closures synchronously.
+        // Preserve that actual ordering and use one stage lifecycle for both level sizes.
+        for &id in level {
             let node = dag.get(id).unwrap();
-
-            let result = execute_node(id, node, &outputs, cache)?;
-            if result.cache_hit {
+            notify_stage(&mut observer, &mut sequence, start, id, StagePhase::Started);
+            let result = match execute_node(id, node, &outputs, cache) {
+                Ok(result) => result,
+                Err(error) => {
+                    notify_stage(
+                        &mut observer,
+                        &mut sequence,
+                        start,
+                        id,
+                        StagePhase::Failed(stage_failure(&error)),
+                    );
+                    return Err(error);
+                }
+            };
+            let phase = if result.cache_hit {
                 cache_hits += 1;
-            }
-
+                StagePhase::CacheHit
+            } else {
+                StagePhase::Computed {
+                    duration: result.duration,
+                }
+            };
             outputs
                 .lock()
                 .unwrap()
                 .insert(id.clone(), result.output.clone());
             node_results.insert(id.clone(), result);
-        } else {
-            // Multiple nodes — run in parallel
-            let handles: Vec<_> = level
-                .iter()
-                .map(|&id| {
-                    let id = id.clone();
-                    let outputs = Arc::clone(&outputs);
-                    let node = dag.get(&id).unwrap();
-
-                    // Gather inputs before spawning
-                    let node_inputs = gather_inputs(&id, node, &outputs)?;
-                    let cache_key = make_cache_key(&id, &node_inputs);
-                    let cacheable = node.cacheable;
-
-                    // Check cache
-                    if cacheable {
-                        if let Some(cached) = cache.get(&cache_key) {
-                            let result = NodeResult {
-                                node_id: id.clone(),
-                                output: cached.clone(),
-                                duration: Duration::ZERO,
-                                cache_hit: true,
-                            };
-                            outputs.lock().unwrap().insert(id.clone(), cached);
-                            return Ok((id, result));
-                        }
-                    }
-
-                    // Build a closure that doesn't borrow `node`
-                    // We need to run compute in the current thread context since ComputeFn isn't Send
-                    let node_start = Instant::now();
-                    let output = (node.compute)(&node_inputs)
-                        .map_err(|e| PipelineError::NodeFailed(id.clone(), e.to_string()))?;
-
-                    if cacheable {
-                        cache.set(&cache_key, &output);
-                    }
-
-                    let result = NodeResult {
-                        node_id: id.clone(),
-                        output: output.clone(),
-                        duration: node_start.elapsed(),
-                        cache_hit: false,
-                    };
-
-                    outputs.lock().unwrap().insert(id.clone(), output);
-                    Ok((id, result))
-                })
-                .collect::<Result<Vec<_>, PipelineError>>()?;
-
-            for (id, result) in handles {
-                if result.cache_hit {
-                    cache_hits += 1;
-                }
-                node_results.insert(id, result);
-            }
+            notify_stage(&mut observer, &mut sequence, start, id, phase);
         }
     }
 
@@ -240,7 +284,6 @@ fn execute_node(
     if node.cacheable {
         let cache_key = make_cache_key(id, &inputs);
         if let Some(cached) = cache.get(&cache_key) {
-            outputs.lock().unwrap().insert(id.clone(), cached.clone());
             return Ok(NodeResult {
                 node_id: id.clone(),
                 output: cached,
@@ -349,6 +392,257 @@ mod tests {
             let b = inputs.get("b").and_then(|v| v.as_f64()).unwrap_or(0.0);
             Ok(Value::from(a + b))
         })
+    }
+
+    #[derive(Default)]
+    struct TestObserverCache(Mutex<HashMap<String, Value>>);
+    impl PipelineCache for TestObserverCache {
+        fn get(&self, k: &str) -> Option<Value> {
+            self.0.lock().unwrap().get(k).cloned()
+        }
+        fn set(&self, k: &str, v: &Value) {
+            self.0.lock().unwrap().insert(k.into(), v.clone());
+        }
+    }
+
+    #[test]
+    fn observed_actual_compute_and_cache_hit_are_distinct() {
+        let mut dag = Dag::new();
+        let trace = Arc::new(Mutex::new(Vec::<String>::new()));
+        let inner = trace.clone();
+        dag.add_node(
+            "one",
+            PipelineNode {
+                name: "Synthetic fixture".into(),
+                compute: Box::new(move |_| {
+                    inner.lock().unwrap().push("compute".into());
+                    Ok(Value::from(7))
+                }),
+                input_map: HashMap::new(),
+                cost: 1.0,
+                cacheable: true,
+            },
+        )
+        .unwrap();
+        let cache = TestObserverCache::default();
+        let mut events = Vec::new();
+        let result = execute_observed(&dag, &HashMap::new(), &cache, &mut |event| {
+            trace.lock().unwrap().push(
+                match &event.phase {
+                    StagePhase::Started => "started",
+                    StagePhase::Computed { .. } => "computed",
+                    _ => "unexpected",
+                }
+                .into(),
+            );
+            events.push(event);
+        })
+        .unwrap();
+        assert_eq!(result.output("one"), Some(&Value::from(7)));
+        assert_eq!(&*trace.lock().unwrap(), &["started", "compute", "computed"]);
+        assert_eq!(
+            events.iter().map(|e| e.sequence).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        assert!(events[1].elapsed >= events[0].elapsed);
+        events.clear();
+        let cached =
+            execute_observed(&dag, &HashMap::new(), &cache, &mut |e| events.push(e)).unwrap();
+        assert_eq!(cached.cache_hits, 1);
+        assert_eq!(events[0].phase, StagePhase::Started);
+        assert_eq!(events[1].phase, StagePhase::CacheHit);
+        assert_eq!(events[1].sequence, 2);
+        assert_eq!(trace.lock().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn observed_failure_is_terminal_and_does_not_export_error_text() {
+        let mut dag = Dag::new();
+        dag.add_node(
+            "bad",
+            PipelineNode {
+                name: "Synthetic fixture".into(),
+                compute: Box::new(|_| {
+                    Err(PipelineError::ComputeError("private fixture text".into()))
+                }),
+                input_map: HashMap::new(),
+                cost: 1.0,
+                cacheable: false,
+            },
+        )
+        .unwrap();
+        dag.add_node(
+            "downstream",
+            PipelineNode {
+                name: "Unreachable fixture".into(),
+                compute: Box::new(|_| panic!("must not run")),
+                input_map: HashMap::new(),
+                cost: 1.0,
+                cacheable: false,
+            },
+        )
+        .unwrap();
+        dag.add_edge("bad", "downstream").unwrap();
+        let mut events = Vec::new();
+        assert!(
+            execute_observed(&dag, &HashMap::new(), &NoCache, &mut |e| events.push(e)).is_err()
+        );
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].phase, StagePhase::Started);
+        assert_eq!(
+            events[1].phase,
+            StagePhase::Failed(StageFailureKind::NodeFailed)
+        );
+        assert!(events.iter().all(|e| e.node_id == "bad"));
+        assert!(!format!("{events:?}").contains("private fixture text"));
+    }
+
+    #[test]
+    fn observed_level_results_match_unobserved_results() {
+        let mut dag = Dag::new();
+        for id in ["a", "b"] {
+            dag.add_node(
+                id,
+                PipelineNode {
+                    name: id.into(),
+                    compute: make_adder(1.0),
+                    input_map: [("x".into(), ("value".into(), "*".into()))].into(),
+                    cost: 1.0,
+                    cacheable: false,
+                },
+            )
+            .unwrap();
+        }
+        let inputs = [("value".into(), Value::from(4))].into();
+        let old = execute(&dag, &inputs, &NoCache).unwrap();
+        let mut events = Vec::new();
+        let new = execute_observed(&dag, &inputs, &NoCache, &mut |e| events.push(e)).unwrap();
+        assert_eq!(old.execution_order, new.execution_order);
+        assert_eq!(old.output("a"), new.output("a"));
+        assert_eq!(old.output("b"), new.output("b"));
+        assert_eq!(events.len(), 4);
+        assert_eq!(
+            events.iter().map(|e| e.sequence).collect::<Vec<_>>(),
+            vec![1, 2, 3, 4]
+        );
+        assert_eq!(events[0].node_id, events[1].node_id);
+        assert_eq!(events[2].node_id, events[3].node_id);
+    }
+
+    #[test]
+    fn observed_missing_input_and_empty_pipeline_are_distinct() {
+        let empty = Dag::<PipelineNode>::new();
+        let mut events = Vec::new();
+        assert!(matches!(
+            execute_observed(&empty, &HashMap::new(), &NoCache, &mut |e| events.push(e)),
+            Err(PipelineError::EmptyPipeline)
+        ));
+        assert!(events.is_empty());
+        let mut dag = Dag::new();
+        dag.add_node(
+            "missing",
+            PipelineNode {
+                name: "fixture".into(),
+                compute: Box::new(|_| panic!("missing input cannot compute")),
+                input_map: [("x".into(), ("absent".into(), "*".into()))].into(),
+                cost: 1.0,
+                cacheable: true,
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            execute_observed(&dag, &HashMap::new(), &NoCache, &mut |e| events.push(e)),
+            Err(PipelineError::MissingInput { .. })
+        ));
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].phase, StagePhase::Started);
+        assert_eq!(
+            events[1].phase,
+            StagePhase::Failed(StageFailureKind::MissingInput)
+        );
+    }
+
+    #[test]
+    fn observed_same_level_failure_stops_later_siblings() {
+        let mut dag = Dag::new();
+        let ran = Arc::new(Mutex::new(Vec::<String>::new()));
+        for id in ["a", "b", "c"] {
+            let inner = ran.clone();
+            let id_owned = id.to_owned();
+            dag.add_node(
+                id,
+                PipelineNode {
+                    name: id.into(),
+                    compute: Box::new(move |_| {
+                        inner.lock().unwrap().push(id_owned.clone());
+                        if id_owned == "b" {
+                            Err(PipelineError::ComputeError("fixture failure".into()))
+                        } else {
+                            Ok(Value::from(1))
+                        }
+                    }),
+                    input_map: HashMap::new(),
+                    cost: 1.0,
+                    cacheable: false,
+                },
+            )
+            .unwrap();
+        }
+        let level = dag.parallel_levels();
+        let expected: Vec<String> = level[0]
+            .iter()
+            .map(|id| (*id).clone())
+            .take_while(|id| id != "b")
+            .chain(std::iter::once("b".into()))
+            .collect();
+        let mut events = Vec::new();
+        assert!(
+            execute_observed(&dag, &HashMap::new(), &NoCache, &mut |e| events.push(e)).is_err()
+        );
+        assert_eq!(*ran.lock().unwrap(), expected);
+        assert_eq!(events.len(), expected.len() * 2);
+        assert_eq!(
+            events.last().unwrap().phase,
+            StagePhase::Failed(StageFailureKind::NodeFailed)
+        );
+    }
+
+    #[test]
+    fn observed_branching_cache_hit_does_not_recompute() {
+        let mut dag = Dag::new();
+        let count = Arc::new(Mutex::new(HashMap::<String, u32>::new()));
+        for (id, cacheable) in [("cached", true), ("uncached", false)] {
+            let c = count.clone();
+            let key = id.to_owned();
+            dag.add_node(
+                id,
+                PipelineNode {
+                    name: id.into(),
+                    compute: Box::new(move |_| {
+                        *c.lock().unwrap().entry(key.clone()).or_default() += 1;
+                        Ok(Value::from(1))
+                    }),
+                    input_map: HashMap::new(),
+                    cost: 1.0,
+                    cacheable,
+                },
+            )
+            .unwrap();
+        }
+        let cache = TestObserverCache::default();
+        execute(&dag, &HashMap::new(), &cache).unwrap();
+        let mut events = Vec::new();
+        let result =
+            execute_observed(&dag, &HashMap::new(), &cache, &mut |e| events.push(e)).unwrap();
+        assert_eq!(result.cache_hits, 1);
+        assert_eq!(count.lock().unwrap()["cached"], 1);
+        assert_eq!(count.lock().unwrap()["uncached"], 2);
+        assert!(events
+            .iter()
+            .any(|e| e.node_id == "cached" && e.phase == StagePhase::CacheHit));
+        assert!(events
+            .iter()
+            .any(|e| e.node_id == "uncached" && matches!(e.phase, StagePhase::Computed { .. })));
     }
 
     #[test]
