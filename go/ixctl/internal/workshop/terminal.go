@@ -19,7 +19,7 @@ import (
 // links from the owner page has it, and any other device only once the owner allows it there from the owner page,
 // device by device. Administering devices does not include it. Commands run with Windows PowerShell as the service's
 // own account (not the owner's Windows account), in the terminal's folder beside the database, one at a time, stopped
-// after a time limit, their output capped. Each run is journaled — device, command, how it ended — never its output.
+// with everything they started after a time limit (terminal_job_windows.go), their output capped. Each run is journaled — device, command, how it ended — never its output.
 
 var ErrNoTerminal = errors.New("terminal_not_allowed")
 
@@ -162,8 +162,16 @@ func (s *Store) RunTerminal(ctx context.Context, token, command string) (Termina
 	out := &cappedBuffer{max: maxTerminalOutput}
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = 2 * time.Second
+	job, err := newTerminalJob(cmd)
+	if err != nil {
+		return TerminalResult{}, err
+	}
+	defer job.close()
 	started := time.Now()
-	runErr := cmd.Run()
+	runErr := job.start(cmd)
+	if runErr == nil {
+		runErr = cmd.Wait()
+	}
 	result := TerminalResult{Output: strings.ToValidUTF8(out.buf.String(), "�"), Truncated: out.dropped > 0, MS: time.Since(started).Milliseconds()}
 	var exit *exec.ExitError
 	switch {
