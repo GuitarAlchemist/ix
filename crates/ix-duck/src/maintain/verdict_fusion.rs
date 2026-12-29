@@ -194,3 +194,96 @@ mod tests {
         assert!(fuse(&d).2.contains("provenance"));
     }
 }
+
+/// The full table: all 324 states against the rule written in
+/// `docs/contracts/maintain-gate.contract.md`, not a second copy of the `match`.
+/// Reasons are compared whole: a negated or truncated sentence is a wrong reason.
+#[cfg(all(test, feature = "duck"))]
+mod full_table {
+    use super::*;
+
+    const TRI: [Option<bool>; 3] = [None, Some(false), Some(true)];
+    /// The text of the two free inputs varies, so that neither can be hard-coded.
+    const TEXTS: [(&str, &str); 3] = [
+        (
+            "commit_sha is not a real commit (untrusted/forged)",
+            "degraded",
+        ),
+        ("tracked files modified \u{2014} uncommitted WIP", "skipped"),
+        ("", "regression {} \"quoted\""),
+    ];
+
+    #[test]
+    fn every_state_matches_the_contract() {
+        let mut seen = std::collections::BTreeMap::new();
+        for i in 0..324 * TEXTS.len() {
+            let (why, report) = TEXTS[i / 324];
+            let d = Decided {
+                metric_up: TRI[i % 3],
+                guardrail_held: TRI[i / 3 % 3],
+                converging: TRI[i / 9 % 3],
+                drifting: TRI[i / 27 % 3],
+                provenance_fail: (i / 81 % 2 == 1).then_some(why),
+                dormant_required: i / 162 % 2 == 1,
+                guardrail_report_status: report,
+            };
+            let trusted = d.provenance_fail.is_none() && !d.dormant_required;
+            let known = trusted && d.metric_up.is_some() && d.guardrail_held.is_some();
+            let up = d.metric_up == Some(true);
+            let held = d.guardrail_held == Some(true);
+            let thrash = d.converging == Some(false);
+            let drift = d.drifting == Some(true);
+            // Exactly one of these six rules holds in each state.
+            let rules = [
+                (!known, "U", "escalate"),
+                (known && up && !held, "C", "reject"),
+                (known && !up, "F", "reject"),
+                (known && up && held && thrash, "D", "escalate"),
+                (known && up && held && !thrash && drift, "P", "accept"),
+                (known && up && held && !thrash && !drift, "T", "accept"),
+            ];
+            let hit: Vec<_> = rules.iter().filter(|r| r.0).collect();
+            assert_eq!(hit.len(), 1, "state {i}");
+            // The first cause in evaluation order: a right verdict with the wrong
+            // reason misleads whoever reads the escalation.
+            let reason = match () {
+                _ if d.provenance_fail.is_some() => {
+                    ["iteration provenance untrusted: ", why].concat()
+                }
+                _ if d.dormant_required => "a required lens is dormant (no signal)".into(),
+                _ if d.metric_up.is_none() => {
+                    "metric evidence missing \u{2014} cannot decide".into()
+                }
+                _ if d.guardrail_held.is_none() => {
+                    ["guardrail inconclusive (", report, ")"].concat()
+                }
+                _ if up && !held => {
+                    "REWARD-HACK: metric improved while a held capability regressed".into()
+                }
+                _ if !up && !held => "no improvement and guardrail regressed".into(),
+                _ if !up => "no metric improvement".into(),
+                _ if thrash => {
+                    "metric improved but the loop is oscillating (not converging)".into()
+                }
+                _ if drift => "metric improved and guardrail held, but queries are drifting \
+                               out-of-distribution"
+                    .into(),
+                _ => String::from("metric improved and guardrail held"),
+            };
+            assert_eq!(fuse(&d), (hit[0].1, hit[0].2, reason), "state {i}");
+            *seen.entry(hit[0].1).or_insert(0) += 1;
+        }
+        let want = [
+            ("C", 9),
+            ("D", 3),
+            ("F", 18),
+            ("P", 2),
+            ("T", 4),
+            ("U", 288),
+        ];
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            want.map(|(s, n)| (s, n * TEXTS.len()))
+        );
+    }
+}
