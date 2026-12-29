@@ -73,8 +73,8 @@ fn main() -> ix_duck::Result<()> {
     println!();
     for (i, name) in mesh.names.iter().enumerate() {
         print!("{name:>4} ");
-        for j in 0..mesh.names.len() {
-            print!("{:>6.2}", mesh.correlation[i][j]);
+        for r in mesh.correlation[i].iter().take(mesh.names.len()) {
+            print!("{r:>6.2}");
         }
         println!();
     }

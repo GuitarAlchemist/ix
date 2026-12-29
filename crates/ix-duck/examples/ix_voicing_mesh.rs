@@ -326,7 +326,7 @@ fn print_matrix(mesh: &MeshResult, streams: &[(String, Vec<f64>)]) {
     println!();
     for (i, (sc, _)) in streams.iter().enumerate() {
         print!("{sc:>6}  ");
-        for j in 0..streams.len() { print!("{:>7.2}", mesh.correlation[i][j]); }
+        for r in mesh.correlation[i].iter().take(streams.len()) { print!("{r:>7.2}"); }
         println!();
     }
     println!();
