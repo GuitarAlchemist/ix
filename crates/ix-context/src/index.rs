@@ -289,6 +289,10 @@ struct CrateInfo {
 fn collect_rs_files(root: &Path) -> Result<Vec<PathBuf>, IndexError> {
     let mut out = Vec::new();
     walk_recursive(root, &mut out)?;
+    // The file system gives them in an order of its own. When two files define
+    // the same qualified name (`lib.rs` and `main.rs` of one crate), the last
+    // one read is the one found by name: it must not depend on the machine.
+    out.sort();
     Ok(out)
 }
 
@@ -818,6 +822,24 @@ mod tests {
                 assert_eq!(file.free_fns["f"].line_start, expected, "{source}");
             }
         }
+    }
+
+    // ── order of the files ──────────────────────────────────────────────
+
+    #[test]
+    fn source_files_are_read_in_the_same_order_on_every_machine() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        // Neither the order of creation nor its reverse is the sorted one.
+        for n in [7, 2, 9, 4, 0, 5, 8, 1, 6, 3] {
+            let dir = tmp.path().join(format!("d{n}"));
+            fs::create_dir(&dir).expect("dir");
+            for name in ["main.rs", "a.rs", "lib.rs"] {
+                fs::write(dir.join(name), "").expect("file");
+            }
+        }
+        let files = collect_rs_files(tmp.path()).expect("walks");
+        assert_eq!(files.len(), 30);
+        assert!(files.windows(2).all(|two| two[0] < two[1]), "{files:?}");
     }
 
     // ── extract_package_name ────────────────────────────────────────────
