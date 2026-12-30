@@ -334,6 +334,12 @@ pub struct ContextBundle {
     /// exhausting the frontier. Truncated bundles are still valid results
     /// and must never be thrown away silently.
     pub truncated: bool,
+    /// IDs of the nodes of a callers walk that are only possible callers of the
+    /// root: every chain of calls found to it goes through an ambiguous one. The edges
+    /// of such a node may well be resolved, so read this before calling it a
+    /// caller. In visit order, and left out of the JSON when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub possible: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -518,6 +524,7 @@ mod tests {
                 action: WalkAction::Start,
             }],
             truncated: false,
+            possible: Vec::new(),
         };
         let json = serde_json::to_string(&bundle).expect("serialize");
         let back: ContextBundle = serde_json::from_str(&json).expect("deserialize");

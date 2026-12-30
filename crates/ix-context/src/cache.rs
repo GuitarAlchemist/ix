@@ -274,6 +274,7 @@ mod tests {
                 action: WalkAction::Start,
             }],
             truncated: false,
+            possible: Vec::new(),
         }
     }
 

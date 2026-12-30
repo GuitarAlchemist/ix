@@ -43,6 +43,10 @@ use crate::resolve::CallSiteResolver;
 /// records a [`WalkAction::Truncated`] step, and returns a bundle with
 /// `truncated = true`. Truncated bundles are still valid results — never
 /// discarded silently.
+///
+/// `timeout` is cooperative, not a hard deadline: the walker reads the clock
+/// between two steps and never interrupts one, so a walk can overrun by the
+/// step in progress.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct WalkBudget {
     pub max_nodes: usize,
@@ -144,6 +148,7 @@ impl<'a> Walker<'a> {
                     },
                 }],
                 truncated: false,
+                possible: Vec::new(),
             };
         };
 
@@ -166,6 +171,7 @@ impl<'a> Walker<'a> {
                 action: WalkAction::Start,
             }],
             truncated: false,
+            possible: Vec::new(),
         };
 
         // Seed the bundle with the root node.
@@ -361,6 +367,7 @@ impl<'a> Walker<'a> {
         if bundle.truncated {
             stopped_at += frontier.len();
         }
+        bundle.possible = reached_only_through_ambiguity(root_id, bundle);
         for (count, what) in [
             (
                 stopped_at,
@@ -382,6 +389,11 @@ impl<'a> Walker<'a> {
             (
                 unresolved,
                 "call(s) to a function of the same name: target not resolved, callers may be missing"
+                    .to_string(),
+            ),
+            (
+                bundle.possible.len(),
+                "function(s) reached only through an ambiguous call: possible callers, not certain ones"
                     .to_string(),
             ),
         ] {
@@ -735,9 +747,11 @@ impl<'a> Walker<'a> {
     /// call through a renamed import (`use a::f as g; g()`) is listed under both
     /// names.
     ///
-    /// `stop` is asked before each file. When it says yes, the trace says how far
-    /// the reading went and there is no table: half of one would give answers
-    /// that depend on the speed of the machine.
+    /// `stop` is asked before each file and every [`CALLS_BETWEEN_CHECKS`] calls
+    /// inside one, since a single generated file can hold most of the calls. Only
+    /// the sort of the file names runs unchecked. When `stop` says yes, the trace
+    /// says how far the reading went and there is no table: half of one would
+    /// give answers that depend on the speed of the machine.
     fn free_fn_calls_by_name(
         &self,
         root_id: &str,
@@ -754,15 +768,24 @@ impl<'a> Walker<'a> {
 
         let files = file_entries.len();
         for (read, (file_path, file_index)) in file_entries.into_iter().enumerate() {
-            if stop(bundle) {
-                let reason =
-                    format!("calls read in {read} of {files} file(s): no caller looked up");
-                push_step(bundle, root_id, WalkAction::BudgetSkip { reason });
+            let stopped = |bundle: &mut ContextBundle| {
+                let yes = stop(bundle);
+                if yes {
+                    let reason =
+                        format!("calls read in {read} of {files} file(s): no caller looked up");
+                    push_step(bundle, root_id, WalkAction::BudgetSkip { reason });
+                }
+                yes
+            };
+            if stopped(bundle) {
                 return None;
             }
             #[cfg(test)]
             FILES_READ.with(|n| n.set(n.get() + 1));
-            for edge in &file_index.call_graph.edges {
+            for (nth, edge) in file_index.call_graph.edges.iter().enumerate() {
+                if nth > 0 && nth % CALLS_BETWEEN_CHECKS == 0 && stopped(bundle) {
+                    return None;
+                }
                 let name = match &edge.callee_hint {
                     CalleeHint::MethodCall { .. } => continue,
                     hint => hint.name(),
@@ -821,6 +844,9 @@ impl<'a> Walker<'a> {
     }
 }
 
+/// How many calls of one file are read between two looks at the budget.
+const CALLS_BETWEEN_CHECKS: usize = 256;
+
 #[cfg(test)]
 thread_local! {
     /// Files read by [`Walker::free_fn_calls_by_name`], so that a test can tell
@@ -831,6 +857,39 @@ thread_local! {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// The nodes of a callers walk that no chain of resolved calls links to the
+/// root, in visit order.
+///
+/// A call can be resolved and still lead nowhere certain: when `a` may call the
+/// root and `b` surely calls `a`, `b` is only a possible caller of the root. It
+/// is settled on the finished walk, because a node first met through an
+/// ambiguous call can turn out to have a certain chain further on, and its own
+/// callers with it.
+fn reached_only_through_ambiguity(root_id: &str, bundle: &ContextBundle) -> Vec<String> {
+    let mut callers: HashMap<&str, Vec<&str>> = HashMap::new();
+    for edge in &bundle.edges {
+        if let ResolvedOrAmbiguous::Resolved { id } = &edge.to {
+            callers.entry(id).or_default().push(&edge.from);
+        }
+    }
+    let mut certain: HashSet<&str> = HashSet::from([root_id]);
+    let mut frontier = vec![root_id];
+    while let Some(id) = frontier.pop() {
+        for caller in callers.get(id).into_iter().flatten() {
+            if certain.insert(caller) {
+                frontier.push(caller);
+            }
+        }
+    }
+    bundle
+        .nodes
+        .iter()
+        .map(ContextNode::id)
+        .filter(|id| !certain.contains(id))
+        .map(str::to_string)
+        .collect()
+}
 
 /// Append one step to the replayable trace.
 fn push_step(bundle: &mut ContextBundle, node_id: &str, action: WalkAction) {
@@ -1307,6 +1366,7 @@ pub fn consumer() {
             .collect();
         assert_eq!(traced, [&expected]);
         assert_eq!(bundle.unresolved_count, 1);
+        assert_eq!(bundle.possible, [bundle.nodes[1].id()]);
     }
 
     #[test]
@@ -1345,6 +1405,40 @@ pub fn consumer() {
             assert_eq!(labels(&bundle), ["c"], "{case}");
             assert_eq!(bundle.truncated, truncated, "{case}");
             assert_eq!(skips(&bundle), [skip], "{case}");
+        }
+    }
+
+    #[test]
+    fn callers_look_at_the_budget_inside_a_dense_file() {
+        let calls = "c(); ".repeat(4 * CALLS_BETWEEN_CHECKS);
+        let (_tmp, idx) = mini(&format!("pub fn c() {{}}\npub fn a() {{ {calls} }}\n"));
+        let walker = Walker::new(&idx);
+        // A clock that runs out at the nth look, so that no machine speed counts.
+        for (allowed, asked, gives_a_table) in [(0, 1, false), (2, 3, false), (99, 4, true)] {
+            let mut bundle = callers(&idx, "mini::c", 0, WalkBudget::default_generous());
+            let before = bundle.walk_trace.len();
+            let looks = std::cell::Cell::new(0);
+            let stop = |_: &mut ContextBundle| {
+                looks.set(looks.get() + 1);
+                looks.get() > allowed
+            };
+            let table = walker.free_fn_calls_by_name("root", stop, &mut bundle);
+            assert_eq!(looks.get(), asked, "{allowed} look(s) allowed");
+            assert_eq!(table.is_some(), gives_a_table, "{allowed} look(s) allowed");
+            let said: Vec<_> = bundle.walk_trace[before..]
+                .iter()
+                .map(|s| &s.action)
+                .collect();
+            let reason = "calls read in 0 of 1 file(s): no caller looked up".to_string();
+            let expected = WalkAction::BudgetSkip { reason };
+            assert_eq!(
+                said,
+                if gives_a_table {
+                    vec![]
+                } else {
+                    vec![&expected]
+                }
+            );
         }
     }
 

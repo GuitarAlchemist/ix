@@ -392,4 +392,63 @@ pub fn gamma() { beta(); }
         assert_eq!(bundle1.nodes, bundle2.nodes);
         assert_eq!(bundle1.edges, bundle2.edges);
     }
+
+    // ── Possible and certain callers ───────────────────────────────────
+
+    /// `c` is defined twice, so `a` calls one or the other: every caller found
+    /// through `a` is only a possible one, even where its own call is resolved.
+    fn callers_of_c(more: &str) -> serde_json::Value {
+        let calls = format!("pub fn a() {{ c(); }}\npub fn z() {{ a(); }}\n{more}");
+        let mut files = mini_fixture();
+        files[2] = ("crates/mini/src/lib.rs", "pub fn c() {}\n");
+        files.push((
+            "crates/mini/src/main.rs",
+            "pub fn c() {}\npub fn s() { c(); }\n",
+        ));
+        files.push(("crates/mini/src/mod.rs", &calls));
+        let (_tmp, idx) = build_index(&files);
+        let request = serde_json::json!({
+            "target": "mini::c", "strategy": "callers", "strategy_params": { "max_depth": 6 }
+        });
+        handle_json_request(&idx, request).expect("walks")["bundle"].clone()
+    }
+
+    fn names(ids: &serde_json::Value) -> Vec<&str> {
+        let ids = ids.as_array().map(Vec::as_slice).unwrap_or_default();
+        ids.iter()
+            .map(|id| id.as_str().and_then(|id| id.split(['@', ':']).nth(3)))
+            .map(|name| name.expect("a function ID"))
+            .collect()
+    }
+
+    #[test]
+    fn a_resolved_call_beyond_an_ambiguous_one_is_only_possible() {
+        let bundle = callers_of_c("");
+        // The call itself keeps its state: `z` does call `a`.
+        let last = bundle["edges"].as_array().expect("edges").last();
+        assert_eq!(last.expect("an edge")["to"]["state"], "resolved");
+        assert_eq!(names(&bundle["possible"]), ["a", "z"]);
+        let said = "2 function(s) reached only through an ambiguous call: \
+                    possible callers, not certain ones";
+        let trace = bundle["walk_trace"].as_array().expect("trace");
+        assert!(trace.iter().any(|s| s["action"]["reason"] == said));
+    }
+
+    #[test]
+    fn a_certain_chain_found_later_makes_a_caller_and_its_own_callers_certain() {
+        // `m` is met through `a` first, at depth 2, then through `s2` and `s`.
+        let bundle =
+            callers_of_c("pub fn m() { a(); s2(); }\npub fn s2() { s(); }\npub fn n() { m(); }\n");
+        assert_eq!(names(&bundle["possible"]), ["a", "z"]);
+        assert_eq!(bundle["nodes"].as_array().expect("nodes").len(), 7);
+    }
+
+    #[test]
+    fn a_walk_without_ambiguity_says_nothing_of_possible_callers() {
+        let (_tmp, idx) = build_index(&mini_fixture());
+        let request = serde_json::json!({ "target": "mini::alpha", "strategy": "callers" });
+        let bundle = handle_json_request(&idx, request).expect("walks")["bundle"].clone();
+        assert_eq!(bundle["nodes"].as_array().expect("nodes").len(), 3);
+        assert_eq!(bundle.get("possible"), None);
+    }
 }
