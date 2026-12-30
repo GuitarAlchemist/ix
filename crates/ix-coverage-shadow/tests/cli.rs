@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{json, Value};
+use sha2::Digest;
 
 struct Place(PathBuf);
 impl Place {
@@ -119,12 +120,24 @@ fn a_run_that_died_stays_closed_and_is_abandoned_by_hand() {
         "power cut",
         "--out",
         run.to_str().unwrap(),
+        "--wait-ms",
+        "50",
     ];
-    assert_eq!(shadow(&abandon).0, 0);
+    // A dead run cannot say that it stopped, and nobody says it in its place.
+    for _ in 0..2 {
+        let (code, out, _) = shadow(&abandon);
+        assert!(code == 4 && out.contains("stop pending"), "{out}");
+    }
+    let again = ["abandon", "--reason", "other", "--wait-ms", "0", "--out"];
+    assert_eq!(
+        shadow(&[&again[..], &[run.to_str().unwrap()]].concat()).0,
+        4
+    );
     assert_eq!(
         p.outcome("run"),
         json!({"verdict": "abandoned", "reason": "power cut"})
     );
+    assert!(!run.join("stopped.json").exists());
     assert_eq!(compare(&input, &p.at("run"), &[]).0, 3, "not freed");
     assert_eq!(compare(&input, &p.at("other"), &[]).0, 0);
 }
@@ -300,6 +313,143 @@ fn a_run_is_checked_again_from_its_raw_files() {
     assert_eq!(verify(&input, &p.at("dead")).0, 3);
 }
 
+/// A complete record made by hand for `cases`, without any run: every file and hash is right.
+fn forge(p: &Place, name: &str, cases: &Value) -> (PathBuf, PathBuf) {
+    let hash = |text: &str| -> String {
+        let digest = sha2::Sha256::digest(text.as_bytes());
+        digest.iter().map(|b| format!("{b:02x}")).collect()
+    };
+    let input = p.write(&format!("{name}.json"), json!({ "cases": cases }));
+    let (mut request, mut counts) = (String::new(), String::new());
+    let all = cases.as_array().unwrap();
+    for case in all {
+        let f: Value = serde_json::from_str(case["firings"].as_str().unwrap()).unwrap();
+        let exemplars = f["exemplars"].as_array().unwrap();
+        let row = |id: &Value| -> String {
+            let hits = f["fired"][id.to_string()].as_array();
+            let hit = |e: &Value| hits.is_some_and(|h| h.contains(&e["id"]));
+            let digit = |e| if hit(e) { '1' } else { '0' };
+            exemplars.iter().map(digit).collect()
+        };
+        let rows: Vec<String> = case["catalog"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(row)
+            .collect();
+        let columns = exemplars.len();
+        request += &format!("summary {columns} {}\n", rows.join(" "));
+        let empty = rows.iter().filter(|r| !r.contains('1')).count();
+        let gap = |&c: &usize| rows.iter().all(|r| r.as_bytes()[c] == b'0');
+        let gaps = (0..columns).filter(gap).count();
+        let same = |i: usize| rows[i + 1..].iter().filter(|r| **r == rows[i]).count();
+        let full = |i: &usize| rows[*i].contains('1');
+        let pairs: usize = (0..rows.len()).filter(full).map(same).sum();
+        counts += &format!("{} {columns} {empty} {gaps} {pairs}\n", rows.len());
+    }
+    let rust = format!("ix-cover-v2 OK {}\n{counts}", all.len());
+    let mut outcome = json!({
+        "authority": "rust",
+        "input_sha256": hash(&std::fs::read_to_string(&input).unwrap()),
+        "worker_sha256": null,
+    });
+    let run = p.at(&format!("forged-{name}"));
+    std::fs::create_dir(&run).unwrap();
+    std::fs::write(run.join("claim.json"), outcome.to_string()).unwrap();
+    outcome["verdict"] = json!("off");
+    outcome["cases"] = json!(all.len());
+    outcome["batches"] = json!([{
+        "of": {"batch": 1, "cases": all.len(), "cases_sha256": hash(&cases.to_string())},
+        "rust_sha256": hash(&rust),
+        "proof": {
+            "verdict": "off",
+            "cause": null,
+            "request_sha256": hash(&request),
+            "answer_sha256": null,
+        },
+    }]);
+    std::fs::write(run.join("batch-1.request.txt"), request).unwrap();
+    std::fs::write(run.join("batch-1.rust.txt"), rust).unwrap();
+    std::fs::write(run.join("outcome.json"), outcome.to_string()).unwrap();
+    (input, run)
+}
+
+/// What `compare` refuses, `verify` refuses for the same reason, however coherent the record is.
+#[test]
+fn a_record_for_a_case_that_no_run_accepts_is_refused() {
+    let p = Place::new("forged");
+    let case = |id: usize, catalog: Value, firings: String| json!({"id": id.to_string(), "catalog": catalog, "firings": firings});
+    let names: Vec<String> = (0..65).map(|i| format!("e{i}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let large = |id, rows: u32, columns: usize| {
+        let catalog = json!((0..rows).collect::<Vec<_>>());
+        case(id, catalog, firings(&names[..columns], json!({})))
+    };
+    let ab = |fired: Value| firings(&["a", "b"], fired);
+
+    // The forger is good: a case that a run accepts does pass, and it gives what the run gives.
+    let good = json!([case(
+        0,
+        json!([1, 2, 3]),
+        ab(json!({"1": ["a"], "3": ["a"]}))
+    )]);
+    let (input, run) = forge(&p, "good", &good);
+    let (code, _, err) = verify(&input, &run);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(compare(&input, &p.at("good"), &[]).0, 0);
+    assert_eq!(p.outcome("good"), p.outcome("forged-good"));
+
+    let hit = ab(json!({"1": ["a"]}));
+    for (i, (cases, why)) in [
+        (
+            vec![case(0, json!([1]), ab(json!({"1": ["a", "z"]})))],
+            "UnknownExemplar",
+        ),
+        (
+            vec![case(0, json!([1]), ab(json!({"1": ["a"], "9": ["b"]})))],
+            "UnknownInvariant",
+        ),
+        (
+            vec![case(0, json!([1, 1]), hit.clone())],
+            "DuplicateInvariant",
+        ),
+        (
+            vec![case(0, json!([1]), hit.replace("\"b\"", "\"a\""))],
+            "DuplicateExemplar",
+        ),
+        (
+            vec![case(0, json!([1]), ab(json!({"1": ["a", "a"]})))],
+            "twice",
+        ),
+        (
+            vec![case(0, json!([1]), hit.replace("\"1\"", "\"01\""))],
+            "not canonical",
+        ),
+        (
+            vec![case(0, json!([1]), hit.replacen('{', "{\"more\":1,", 1))],
+            "unknown field",
+        ),
+        (vec![large(0, 129, 1)], "129 rows"),
+        (vec![large(0, 1, 65)], "65 columns"),
+        (
+            (0..65).map(|i| large(i, 128, 64)).collect(),
+            "too much work",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (input, run) = forge(&p, &i.to_string(), &json!(cases));
+        let (code, _, refused) = verify(&input, &run);
+        assert!(
+            code == 3 && refused.contains(why),
+            "verify, {why}: {refused}"
+        );
+        let (code, _, err) = compare(&input, &p.at(&format!("run-{i}")), &[]);
+        assert!(code == 3 && err.contains(why), "compare, {why}: {err}");
+    }
+}
+
 /// Where a worker cannot be controlled, it is not launched. The counts of IX are given all the same.
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 #[test]
@@ -320,7 +470,7 @@ fn a_worker_is_refused_here() {
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod with_a_worker {
     use super::*;
-    use sha2::{Digest, Sha256};
+    use sha2::Sha256;
 
     fn hash(bytes: &[u8]) -> String {
         let digest = Sha256::digest(bytes);
@@ -414,7 +564,7 @@ mod with_a_worker {
             "--out",
             run.to_str().unwrap(),
         ];
-        assert_eq!(shadow(&abandon).0, 0);
+        assert_eq!(shadow(&[&abandon[..], &["--wait-ms", "50"]].concat()).0, 4);
     }
 
     #[test]
@@ -440,11 +590,31 @@ mod with_a_worker {
             "--out",
             run.to_str().unwrap(),
         ];
-        assert_eq!(shadow(&abandon).0, 0);
-        // It stops long before its worker would have.
+        // As long as the run cannot act, its worker is there and nobody says otherwise.
+        let signal = |s| {
+            // SAFETY: a signal to a process that `running` has not reaped.
+            assert_eq!(unsafe { libc::kill(of as i32, s) }, 0);
+        };
+        signal(libc::SIGSTOP);
+        let (code, out, _) = shadow(&[&abandon[..], &["--wait-ms", "200"]].concat());
+        assert!(code == 4 && out.contains("stop pending"), "{out}");
+        assert!(processes().iter().any(|(pid, _, _)| *pid == worker));
+        signal(libc::SIGCONT);
+        // Once it says that it has stopped, its worker is gone. That is long before the worker's end.
+        let (code, out, err) = shadow(&abandon);
+        assert!(code == 0 && out.contains("and stopped"), "{out}{err}");
+        assert!(!processes().iter().any(|(pid, _, _)| *pid == worker));
+        let files = || {
+            let all = std::fs::read_dir(&run).unwrap().flatten();
+            let mut all: Vec<_> = all.map(|e| e.file_name()).collect();
+            all.sort();
+            all
+        };
+        let then = files();
         let status = wait(|| running.try_wait().unwrap());
         assert_eq!(status.code(), Some(3));
-        assert!(!processes().iter().any(|(pid, _, _)| *pid == worker));
+        assert_eq!(files(), then, "it wrote nothing after saying so");
+        assert!(!run.join("batch-1.worker.txt").exists());
         assert_eq!(p.outcome("run")["reason"], "enough");
     }
 
@@ -475,6 +645,13 @@ mod with_a_worker {
             t.replace("\"answer_sha256\": \"", "\"answer_sha256\": \"0")
         });
         let (code, _, err) = verify(&input, &p.at("again"));
+        assert!(code == 3 && err.contains("answer kept"), "{err}");
+        // An agreement with no program in particular.
+        for file in ["claim.json", "outcome.json"] {
+            let named = hash(&program);
+            rewrite(&p.at("run").join(file), |t| t.replace(&named, "some"));
+        }
+        let (code, _, err) = verify(&input, &p.at("run"));
         assert!(code == 3 && err.contains("answer kept"), "{err}");
     }
 

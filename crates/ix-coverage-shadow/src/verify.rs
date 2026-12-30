@@ -5,6 +5,9 @@
 //! owns the directory can rewrite it. What is checked here is that it follows from the input and the
 //! answers kept next to it.
 //!
+//! A case that a run would refuse is refused here too, by the same gate and with the same bounds, so a
+//! record made by hand for such a case does not pass.
+//!
 //! It is still this repository that checks itself. The files are plain text so that anybody can do the
 //! same with other tools.
 
@@ -13,16 +16,21 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-use crate::compare::{plan, read, MAX_INPUT};
+use crate::admission::{Admission, MAX_TIME};
+use crate::compare::{plan, read};
 use crate::run_dir::{CLAIM, OUTCOME};
-use crate::skills::{summary, BatchResult, Case, SummaryArgs};
+use crate::skills::{summary, BatchResult, Case, SummaryArgs, MAX_ANSWER};
 use crate::worker::read_file;
 use crate::{json as strict, sha256};
 
+/// Larger than any claim or conclusion.
+const MAX_RECORD: usize = 1 << 20;
+
 /// Check the run in `out` against `input`. Gives its verdict, or the first thing that does not hold.
 pub fn verify(input: &[u8], out: &Path) -> Result<Value, String> {
-    let file = |name: &str| read_file(&out.join(name), 4 * MAX_INPUT);
-    let text = String::from_utf8(file(OUTCOME)?).map_err(|e| format!("{OUTCOME}: {e}"))?;
+    let file = |name: &str, max: usize| read_file(&out.join(name), max as u64);
+    let text =
+        String::from_utf8(file(OUTCOME, MAX_RECORD)?).map_err(|e| format!("{OUTCOME}: {e}"))?;
     let outcome = strict::value(&text).map_err(|e| format!("{OUTCOME}: {e}"))?;
     let cases = read(input)?;
     let batches: Vec<BatchResult> = serde_json::from_value(outcome["batches"].clone())
@@ -43,7 +51,7 @@ pub fn verify(input: &[u8], out: &Path) -> Result<Value, String> {
         ));
     }
     // What was written before anything ran says the same.
-    let claim = String::from_utf8(file(CLAIM)?).map_err(|e| format!("{CLAIM}: {e}"))?;
+    let claim = String::from_utf8(file(CLAIM, MAX_RECORD)?).map_err(|e| format!("{CLAIM}: {e}"))?;
     let named = ["authority", "input_sha256", "worker_sha256"];
     let named: BTreeMap<_, _> = named.map(|k| (k, &outcome[k])).into();
     if strict::value(&claim) != Ok(json!(named)) {
@@ -57,35 +65,41 @@ pub fn verify(input: &[u8], out: &Path) -> Result<Value, String> {
         // `summary` has just checked that there is exactly one.
         let result = batches.iter().find(|b| b.of == of).ok_or("no such batch")?;
         let proof = &result.proof;
-        let mut kept = |what: &str| {
+        let mut kept = |what: &str, max: usize| {
             let name = format!("batch-{}.{what}.txt", of.batch);
-            let bytes = file(&name);
+            let bytes = file(&name, max);
             names.insert(name);
             bytes
         };
         let mut request = String::new();
         let mut counts = format!("ix-cover-v2 OK {}\n", cases.len());
+        let mut gate = Admission::new(MAX_TIME, &|| false);
         for case in cases {
+            gate.admit(case)?;
             let line = line(case).ok_or_else(|| wrong("a case is not readable"))?;
             counts += &count(&line);
             request += &line;
             request.push('\n');
         }
-        if kept("request")? != request.as_bytes()
+        if kept("request", request.len())? != request.as_bytes()
             || sha256(request.as_bytes()) != proof.request_sha256
         {
             return Err(wrong("the request is not the one its cases give"));
         }
-        if kept("rust")? != counts.as_bytes() || sha256(counts.as_bytes()) != result.rust_sha256 {
+        if kept("rust", counts.len())? != counts.as_bytes()
+            || sha256(counts.as_bytes()) != result.rust_sha256
+        {
             return Err(wrong("the counts of IX are not those of the request"));
         }
         let answer = match &proof.answer_sha256 {
             None => None,
-            Some(hash) => Some(kept("worker")?).filter(|a| sha256(a) == *hash),
+            Some(hash) => Some(kept("worker", MAX_ANSWER)?).filter(|a| sha256(a) == *hash),
         };
         let holds = match (proof.verdict.as_str(), &proof.cause, answer) {
             ("off", None, None) => !asked && proof.answer_sha256.is_none(),
-            ("agree", None, Some(a)) => asked && a == counts.as_bytes(),
+            ("agree", None, Some(a)) => {
+                is_hash(&outcome["worker_sha256"]) && a == counts.as_bytes()
+            }
             ("refused", Some(_), Some(a)) => asked && a != counts.as_bytes(),
             ("refused", Some(_), None) => asked && proof.answer_sha256.is_none(),
             _ => false,
@@ -102,6 +116,12 @@ pub fn verify(input: &[u8], out: &Path) -> Result<Value, String> {
         }
     }
     Ok(json!({"verified": true, "verdict": outcome["verdict"], "cases": cases.len()}))
+}
+
+fn is_hash(v: &Value) -> bool {
+    let hex = |c: u8| c.is_ascii_digit() || (b'a'..=b'f').contains(&c);
+    v.as_str()
+        .is_some_and(|s| s.len() == 64 && s.bytes().all(hex))
 }
 
 /// The request line of a case, straight from its text.

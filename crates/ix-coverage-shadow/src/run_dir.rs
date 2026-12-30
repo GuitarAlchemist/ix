@@ -6,11 +6,14 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 pub const CLAIM: &str = "claim.json";
 pub const OUTCOME: &str = "outcome.json";
+/// Written by an abandoned run, once it has stopped.
+pub const STOPPED: &str = "stopped.json";
 
 pub struct RunDir(PathBuf);
 
@@ -76,18 +79,46 @@ impl RunDir {
         }
     }
 
-    /// Whether a conclusion is there already.
+    /// Whether a conclusion is there already. Yes, if that cannot be told.
     pub fn is_concluded(&self) -> bool {
-        self.0.join(OUTCOME).exists()
+        self.0.join(OUTCOME).try_exists().unwrap_or(true)
     }
 
-    /// Conclude a run that died. Should it still be alive, it stops at its next look, a worker
-    /// included, and its own conclusion is refused.
+    pub fn is_abandoned(&self) -> bool {
+        let outcome = std::fs::read(self.0.join(OUTCOME)).unwrap_or_default();
+        let outcome: Value = serde_json::from_slice(&outcome).unwrap_or_default();
+        outcome["verdict"] == "abandoned"
+    }
+
+    /// Said by the run itself, as its last act: no worker of it is left, and it writes nothing more.
+    pub fn confirm_stopped(&self) -> Result<(), String> {
+        self.write(STOPPED, text(&json!({"stopped": true})).as_bytes())
+    }
+
+    /// Whether an abandoned run has said that it stopped, within `time`.
+    pub fn has_stopped(&self, time: Duration) -> bool {
+        let start = Instant::now();
+        loop {
+            if self.0.join(STOPPED).is_file() {
+                return true;
+            }
+            if start.elapsed() >= time {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Conclude a run that died or that should stop. This is only the order: a run that is alive reads
+    /// it at its next look, and [`RunDir::has_stopped`] tells when it is carried out.
+    ///
+    /// Abandoning twice changes nothing: the first reason stands.
     pub fn abandon(&self, reason: &str) -> Result<(), String> {
         if reason.trim().is_empty() {
             return Err("a reason is needed".into());
         }
-        self.conclude(&json!({"verdict": "abandoned", "reason": reason}))
+        let done = self.conclude(&json!({"verdict": "abandoned", "reason": reason}));
+        done.or_else(|e| if self.is_abandoned() { Ok(()) } else { Err(e) })
     }
 }
 

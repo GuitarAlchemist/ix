@@ -11,6 +11,7 @@
 //!
 //! For the binary of this package, not as an API: see its README.
 
+pub mod admission;
 pub mod compare;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod filter;

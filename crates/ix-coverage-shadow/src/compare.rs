@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::run_dir::RunDir;
 use crate::skills::{Ask, BatchArgs, Case, Expected, BATCH_SKILL, SUMMARY_SKILL};
+use crate::worker::none_left;
 use crate::{json as strict, sha256};
 
 /// Cases in one launch: starting the program costs far more than answering one case.
@@ -75,7 +76,13 @@ pub fn compare(input: &[u8], out: &Path, worker: Option<Ask>) -> Result<Value, S
     for (key, value) in more.as_object().into_iter().flatten() {
         outcome[key] = value.clone();
     }
-    run.conclude(&outcome)?;
+    // One of two wins here, this conclusion or `abandon`.
+    if let Err(why) = run.conclude(&outcome) {
+        if run.is_abandoned() && none_left() {
+            run.confirm_stopped()?;
+        }
+        return Err(why);
+    }
     done.map(|_| outcome)
 }
 

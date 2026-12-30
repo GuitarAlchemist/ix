@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use ix_coverage_shadow::compare::{compare, MAX_INPUT};
@@ -46,22 +47,38 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Record that a run died, and stop it if it did not. Launches nothing, and does not free its
-    /// directory.
+    /// Tell a run to stop, or record that it died. Launches nothing, and does not free its directory.
+    /// Exits 0 once the run says that it has stopped, its worker included, and 4 if it has not said
+    /// so in time: it may have died before, or still be running. Asking again is allowed.
     Abandon {
         #[arg(long)]
         out: PathBuf,
         #[arg(long)]
         reason: String,
+        /// Milliseconds to wait for the run to say that it has stopped.
+        #[arg(long, default_value_t = 10_000)]
+        wait_ms: u64,
     },
 }
 
 fn main() -> ExitCode {
     let done = match Cli::parse().command {
-        Command::Abandon { out, reason } => RunDir::open(&out).abandon(&reason).map(|()| {
-            println!("abandoned");
-            0
-        }),
+        Command::Abandon {
+            out,
+            reason,
+            wait_ms,
+        } => {
+            let run = RunDir::open(&out);
+            run.abandon(&reason).map(|()| {
+                if run.has_stopped(Duration::from_millis(wait_ms)) {
+                    println!("abandoned, and stopped");
+                    0
+                } else {
+                    println!("abandoned, stop pending: the run has not said that it stopped");
+                    4
+                }
+            })
+        }
         Command::Verify { input, out } => read_file(&input, MAX_INPUT)
             .and_then(|bytes| verify(&bytes, &out))
             .map(|v| {

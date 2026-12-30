@@ -2,6 +2,9 @@
 //!
 //! What is allowed is what a dynamically linked, single-threaded program needs to load itself, use
 //! memory, read files and its input, sleep, and write to its two outputs.
+//!
+//! The list narrows what an approved program can do by mistake. It is not a general isolation of
+//! hostile code: see [`program`] for the launch, and the kernel itself is trusted.
 
 use libc::{sock_filter, BPF_ABS, BPF_JEQ, BPF_JMP, BPF_JSET, BPF_K, BPF_LD, BPF_RET, BPF_W};
 
@@ -60,8 +63,13 @@ const WRITING: u32 =
 /// The filter, for a process that has one launch left to make: `execveat` with exactly the five
 /// arguments `launch`.
 ///
-/// Three of them are addresses in the memory that this very launch discards. The new program does
-/// not know them, so it has no second launch.
+/// This recognizes our launch by its arguments. It is **not** a right that is used up: the kernel
+/// would let the same five values through again. Three of them are addresses in memory that the
+/// launch discards, which the new program is not told. A program written to do so could look for them
+/// (it may read files, `/proc` among them), put something there and launch again. What it would get
+/// is another image under this same filter and these same limits, and no more than it can already do
+/// by mapping other code. So the hashed image is what we launched and saw running before the input,
+/// not a promise about what a hostile program does later.
 pub fn program(launch: [u64; 5]) -> Vec<sock_filter> {
     let mut p = vec![
         load(4),

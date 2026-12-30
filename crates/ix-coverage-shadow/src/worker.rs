@@ -1,23 +1,29 @@
-//! A worker program: the image that runs is the image that was hashed, and it can do nothing but
-//! read, compute and answer.
+//! An approved worker program: the image launched is the image that was hashed, and what it can do is
+//! listed.
 //!
 //! Linux on x86-64 only. There:
 //!
 //! - *Image.* The bytes are copied to a sealed memory file, hashed there, and executed from that
 //!   descriptor. No path can be swapped in between, and the kernel refuses any later write.
 //! - *Confinement.* A kernel filter lists the system calls the worker may make; any other kills it.
-//!   It cannot create a process or a thread, execute anything else, open a file for writing, create,
-//!   truncate, rename or delete one, or open a socket. Having no descendant, it is stopped for good
-//!   when it is killed, by us or because we died.
+//!   Creating a process or a thread, opening a file for writing, creating, truncating, renaming or
+//!   deleting one, and opening a socket are not in the list. Having no descendant, the worker is
+//!   stopped for good when it is killed, by us or because we died.
 //! - *Proof before use.* The input is sent only once the running process is seen to execute the hashed
 //!   file under our filter. If any step cannot be set up, nothing is launched, or what was is killed.
+//! - *Stop.* `stop` and the deadline are looked at before the launch, before the input is sent, and
+//!   once more after each thing that comes back. An answer that is there too late is not used.
 //!
 //! Elsewhere this crate has no such control, so the worker is refused and never launched.
 //!
-//! Not covered: the libraries the program loads, and what it reads. It may read any file that we may.
+//! **This is a guard around a program that was reviewed, not a cell for a hostile one.** It may read
+//! any file that we may, the libraries it loads are not hashed, and the filter recognizes our own
+//! launch by its arguments, which is not a right that the kernel takes back after one use (see
+//! `filter`). Run it where there is no secret to read.
 
 use std::io::Read;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// Larger programs are not read.
@@ -55,14 +61,19 @@ fn read_up_to(from: impl Read, max: u64) -> std::io::Result<Vec<u8>> {
 /// Read a regular file of `max` bytes at most. Nothing beyond is read.
 pub fn read_file(path: &Path, max: u64) -> Result<Vec<u8>, String> {
     let at = |e: std::io::Error| format!("{}: {e}", path.display());
-    let known = std::fs::metadata(path).map_err(at)?;
-    // Before opening: a pipe would block there.
+    let mut options = std::fs::File::options();
+    options.read(true);
+    // Opening a pipe would wait for its other end.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NONBLOCK);
+    let file = options.open(path).map_err(at)?;
+    // Asked of what was opened, not of its name: the name may lead elsewhere by now.
+    let known = file.metadata().map_err(at)?;
     if !known.is_file() {
         return Err(format!("{}: not a file", path.display()));
     }
     let mut bytes = Vec::new();
     if known.len() <= max {
-        let file = std::fs::File::open(path).map_err(at)?;
         // It may have grown since.
         bytes = read_up_to(file, max).map_err(at)?;
     }
@@ -70,6 +81,14 @@ pub fn read_file(path: &Path, max: u64) -> Result<Vec<u8>, String> {
         return Err(format!("{}: larger than {max} bytes", path.display()));
     }
     Ok(bytes)
+}
+
+/// Workers launched and not yet seen to end.
+static LEFT: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether every worker that this process launched was seen to end.
+pub fn none_left() -> bool {
+    LEFT.load(Ordering::SeqCst) == 0
 }
 
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
@@ -100,7 +119,7 @@ mod linux {
     use std::os::unix::fs::MetadataExt;
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, ExitStatus, Stdio};
-    use std::sync::{mpsc, Mutex};
+    use std::sync::{mpsc, Mutex, MutexGuard, TryLockError};
     use std::time::Instant;
 
     /// One worker at a time, so that the bounds of one are the bounds of all.
@@ -150,8 +169,10 @@ mod linux {
         }
 
         /// Run on `input` within `limits`, or until `stop` says so. Anything but a clean end is an
-        /// error: too long, too much output, a failing status, a byte on standard error, or a
-        /// system call that is not allowed.
+        /// error: too long, too much output, a failing status, a byte on standard error, a pipe that
+        /// cannot be read, or a system call that is not allowed.
+        ///
+        /// Once `stop` has said yes, it is not asked again and nothing more is started.
         pub fn run(
             &self,
             args: &[&str],
@@ -159,21 +180,24 @@ mod linux {
             limits: Limits,
             stop: &dyn Fn() -> bool,
         ) -> Result<Vec<u8>, String> {
-            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+            let _one = turn(stop)?;
             let until = Instant::now() + limits.time;
-            let mut child = self.spawn(args, limits)?;
-            let answer = self.talk(&mut child, input, limits, &Wait { until, stop });
-            if answer.is_err() {
-                // It has no descendant: this ends all of it.
-                let _ = child.kill();
-                let given_up = Instant::now() + CLEANUP;
-                while !matches!(child.try_wait(), Ok(Some(_))) {
-                    if Instant::now() >= given_up {
+            let wait = Wait { until, stop };
+            wait.still()?;
+            LEFT.fetch_add(1, Ordering::SeqCst);
+            let answer = match self.spawn(args, limits) {
+                // Nothing runs: the launch waits for the end of a process that could not become it.
+                Err(why) => Err(why),
+                Ok(mut child) => {
+                    let answer = self.talk(&mut child, input, limits, &wait);
+                    if answer.is_err() && !end(&mut child) {
+                        // It stays counted.
                         return Err("the worker could not be stopped".into());
                     }
-                    std::thread::sleep(Duration::from_millis(1));
+                    answer
                 }
-            }
+            };
+            LEFT.fetch_sub(1, Ordering::SeqCst);
             answer
         }
 
@@ -257,14 +281,15 @@ mod linux {
                 return Err("no pipes".into());
             };
             let input = input.to_vec();
+            wait.still()?;
             // A worker that does not read its input is judged on its answer, like any other.
             std::thread::spawn(move || stdin.write_all(&input));
             let (out, err) = (gather(stdout, limits.output), gather(stderr, 0));
-            let out = wait.for_some(|step| out.recv_timeout(step).ok())?;
+            let out = wait.for_some(|step| received(&out, step))??;
             if out.len() > limits.output {
                 return Err("output limit reached".into());
             }
-            let err = wait.for_some(|step| err.recv_timeout(step).ok())?;
+            let err = wait.for_some(|step| received(&err, step))??;
             let status: ExitStatus = wait.for_some(|_| {
                 let status = child.try_wait().ok().flatten();
                 if status.is_none() {
@@ -272,6 +297,7 @@ mod linux {
                 }
                 status
             })?;
+            // `still` has just been asked, after the end of the worker: from here on, only checks.
             // The status first: a worker killed by the filter may have said why before.
             if !status.success() {
                 return Err(format!("ended with {status}"));
@@ -306,24 +332,59 @@ mod linux {
             && ours.is_some_and(|n| says(&pid, "Seccomp_filters:") == Some(n + 1))
     }
 
+    /// Wait for the turn of this launch, unless `stop` says so first.
+    fn turn(stop: &dyn Fn() -> bool) -> Result<MutexGuard<'static, ()>, String> {
+        loop {
+            match ONE.try_lock() {
+                Ok(one) => return Ok(one),
+                Err(TryLockError::Poisoned(one)) => return Ok(one.into_inner()),
+                Err(TryLockError::WouldBlock) if stop() => return Err(ABANDONED.into()),
+                Err(TryLockError::WouldBlock) => std::thread::sleep(STEP),
+            }
+        }
+    }
+
+    /// Kill the worker and see it end. It has no descendant: this ends all of it.
+    fn end(child: &mut Child) -> bool {
+        let _ = child.kill();
+        let given_up = Instant::now() + CLEANUP;
+        while !matches!(child.try_wait(), Ok(Some(_))) {
+            if Instant::now() >= given_up {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        true
+    }
+
+    const ABANDONED: &str = "the run was abandoned";
+
     struct Wait<'a> {
         until: Instant,
         stop: &'a dyn Fn() -> bool,
     }
 
     impl Wait<'_> {
-        /// Ask `f` for its value, a short step at a time, until the time is up or `stop` says so.
+        /// Whether to go on. `stop` first: it may take time itself.
+        fn still(&self) -> Result<(), String> {
+            if (self.stop)() {
+                return Err(ABANDONED.into());
+            }
+            if Instant::now() >= self.until {
+                return Err("time limit reached".into());
+            }
+            Ok(())
+        }
+
+        /// Ask `f` for its value, a short step at a time. What it gives counts only if there is still
+        /// reason to go on once it is there.
         fn for_some<T>(&self, mut f: impl FnMut(Duration) -> Option<T>) -> Result<T, String> {
             loop {
                 let left = self.until.saturating_duration_since(Instant::now());
-                if let Some(t) = f(left.min(STEP)) {
+                let some = f(left.min(STEP));
+                self.still()?;
+                if let Some(t) = some {
                     return Ok(t);
-                }
-                if left.is_zero() {
-                    return Err("time limit reached".into());
-                }
-                if (self.stop)() {
-                    return Err("the run was abandoned".into());
                 }
             }
         }
@@ -344,12 +405,26 @@ mod linux {
         Err(os("memory file for the worker"))
     }
 
-    fn gather(from: impl Read + Send + 'static, max: usize) -> mpsc::Receiver<Vec<u8>> {
+    /// All that a pipe gives, one byte more than `max` at most, or why it could not be read.
+    type Gathered = Result<Vec<u8>, String>;
+
+    fn gather(from: impl Read + Send + 'static, max: usize) -> mpsc::Receiver<Gathered> {
         let (send, receive) = mpsc::channel();
         std::thread::spawn(move || {
-            let _ = send.send(read_up_to(from, max as u64).unwrap_or_default());
+            let read = read_up_to(from, max as u64);
+            let _ = send.send(read.map_err(|e| format!("output of the worker: {e}")));
         });
         receive
+    }
+
+    fn received(from: &mpsc::Receiver<Gathered>, step: Duration) -> Option<Gathered> {
+        match from.recv_timeout(step) {
+            Ok(all) => Some(all),
+            Err(mpsc::RecvTimeoutError::Timeout) => None,
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                Some(Err("output of the worker: not read".into()))
+            }
+        }
     }
 
     #[cfg(test)]
@@ -360,6 +435,31 @@ mod linux {
         fn one_byte_too_many_is_enough() {
             let read = |max| read_up_to(std::io::repeat(7).take(100), max).unwrap().len();
             assert_eq!((read(5), read(99), read(1000)), (6, 100, 100));
+        }
+
+        /// A pipe that fails is not an empty one.
+        #[test]
+        fn a_failed_read_is_not_an_empty_output() {
+            struct Fails(usize);
+            impl Read for Fails {
+                fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+                    if self.0 == 0 {
+                        return Err(Error::other("no more"));
+                    }
+                    let n = self.0.min(into.len());
+                    self.0 -= n;
+                    Ok(n)
+                }
+            }
+            let wait = Duration::from_secs(10);
+            for before in [0, 3] {
+                let got = received(&gather(Fails(before), 10), wait).unwrap();
+                assert!(got.unwrap_err().contains("no more"));
+            }
+            assert_eq!(received(&gather(&b""[..], 0), wait), Some(Ok(vec![])));
+            let (send, nobody) = mpsc::channel();
+            drop(send);
+            assert!(received(&nobody, wait).unwrap().is_err());
         }
 
         /// Neither a program without a filter, nor one that only has what we run under ourselves.

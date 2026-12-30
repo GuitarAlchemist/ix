@@ -2,16 +2,16 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use ix_invariant_coverage::{Invariant, InvariantStatus};
 use ix_registry::linkme::{self, distributed_slice};
 use ix_registry::{ToolDescriptor, ToolError, ToolFn, IX_TOOLS};
 use ix_types::Value as Slot;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::firings::{read_firings, strict_matrix};
+use crate::admission::{Admission, MAX_TIME};
+use crate::firings::strict_matrix;
 use crate::run_dir::RunDir;
 use crate::sha256;
 use crate::worker::{Limits, Worker};
@@ -19,14 +19,8 @@ use crate::worker::{Limits, Worker};
 pub const BATCH_SKILL: &str = "coverage_shadow.batch";
 pub const SUMMARY_SKILL: &str = "coverage_shadow.summary";
 
-/// Most rows and columns of one case. The protocol of the worker has the same.
-pub const MAX_ROWS: usize = 128;
-pub const MAX_COLUMNS: usize = 64;
-
-/// Bounds of what IX computes for one batch, next to those of the worker: digits compared, and time,
-/// looked at before each case.
-const MAX_WORK: usize = 1 << 26;
-const MAX_TIME: Duration = Duration::from_secs(30);
+/// Bytes of one answer of a worker.
+pub const MAX_ANSWER: usize = 1 << 20;
 
 /// A question for the matrix. `firings` is the raw JSON text, so that nothing is lost before the
 /// strict reader sees it.
@@ -103,41 +97,28 @@ pub struct SummaryArgs {
 }
 
 /// IX counts every case; then, and only then, the worker is asked and compared byte for byte.
-fn batch(args: BatchArgs, time: Duration) -> Result<BatchResult, String> {
+///
+/// `stop` is asked before each case, each file, the launch, the input and the use of an answer. Once
+/// it says yes, nothing more is started. Between a question and the act that follows it the run may
+/// still be abandoned: this is why `abandon` waits for the run to say that it has stopped.
+pub fn batch(
+    args: BatchArgs,
+    time: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<BatchResult, String> {
     let of = Expected::of(args.batch, &args.cases);
     let run = RunDir::open(Path::new(&args.run_dir));
-    let abandoned = || run.is_concluded();
-    let (start, mut work) = (Instant::now(), 0);
+    let write = |what: &str, bytes: &[u8]| {
+        if stop() {
+            return Err("the run was abandoned".to_string());
+        }
+        run.write(&format!("batch-{}.{what}.txt", args.batch), bytes)
+    };
+    let mut gate = Admission::new(time, stop);
     let (mut request, mut counts) = (String::new(), String::new());
     for case in &args.cases {
-        let refused = |why: String| format!("case {:?}: {why}", case.id);
-        if start.elapsed() > time {
-            return Err(refused("too late, the batch had its time".into()));
-        }
-        if abandoned() {
-            return Err(refused("the run was abandoned".into()));
-        }
-        let f = read_firings(&case.firings).map_err(refused)?;
-        let (rows, columns) = (case.catalog.len(), f.exemplars.len());
-        if rows > MAX_ROWS || columns > MAX_COLUMNS {
-            return Err(refused(format!(
-                "{rows} rows and {columns} columns, too large"
-            )));
-        }
-        // Finding equal rows compares each with each.
-        work += rows * rows * columns;
-        if work > MAX_WORK {
-            return Err(refused("too much work for one batch".into()));
-        }
-        let catalog = case.catalog.iter().map(|&id| Invariant {
-            id,
-            domain: String::new(),
-            description: String::new(),
-            artifact: String::new(),
-            status: InvariantStatus::Tested,
-        });
-        let m = strict_matrix(catalog.collect(), f.clone())
-            .map_err(|defects| refused(format!("{defects:?}")))?;
+        let (catalog, f) = gate.admit(case)?;
+        let m = strict_matrix(catalog, f.clone()).map_err(|defects| format!("{defects:?}"))?;
         let (rows, columns) = m.shape();
         counts += &format!(
             "{rows} {columns} {} {} {}\n",
@@ -160,20 +141,22 @@ fn batch(args: BatchArgs, time: Duration) -> Result<BatchResult, String> {
         request.push('\n');
     }
     let rust = format!("ix-cover-v2 OK {}\n{counts}", args.cases.len());
-    let name = |what: &str| format!("batch-{}.{what}.txt", args.batch);
-    run.write(&name("request"), request.as_bytes())?;
-    run.write(&name("rust"), rust.as_bytes())?;
+    write("request", request.as_bytes())?;
+    write("rust", rust.as_bytes())?;
 
     let (verdict, cause, answer) = match &args.worker {
         None => ("off", None, None),
-        Some(ask) => match launch(ask, request.as_bytes(), &abandoned) {
+        Some(ask) => match launch(ask, request.as_bytes(), stop) {
             Ok(a) if a == rust.as_bytes() => ("agree", None, Some(a)),
             Ok(a) => ("refused", Some("the answers differ".to_string()), Some(a)),
             Err(why) => ("refused", Some(why), None),
         },
     };
     if let Some(a) = &answer {
-        run.write(&name("worker"), a)?;
+        write("worker", a)?;
+    }
+    if stop() {
+        return Err("the run was abandoned".into());
     }
     Ok(BatchResult {
         of,
@@ -190,7 +173,7 @@ fn batch(args: BatchArgs, time: Duration) -> Result<BatchResult, String> {
 fn launch(ask: &Ask, request: &[u8], stop: &dyn Fn() -> bool) -> Result<Vec<u8>, String> {
     let limits = Limits {
         time: Duration::from_millis(ask.time_ms),
-        output: 1 << 20,
+        output: MAX_ANSWER,
         memory: 512 << 20,
     };
     Worker::load(Path::new(&ask.program), &ask.sha256)?.run(
@@ -278,7 +261,10 @@ const fn skill(name: &'static str, doc: &'static str, fn_ptr: ToolFn) -> ToolDes
 #[distributed_slice(IX_TOOLS)]
 #[linkme(crate = linkme)]
 static BATCH: ToolDescriptor = skill(BATCH_SKILL, "Count one batch, then compare.", |s| {
-    typed(s, |args| batch(args, MAX_TIME))
+    typed(s, |args: BatchArgs| {
+        let run = RunDir::open(Path::new(&args.run_dir));
+        batch(args, MAX_TIME, &|| run.is_concluded())
+    })
 });
 
 #[distributed_slice(IX_TOOLS)]
@@ -360,7 +346,7 @@ mod tests {
                 worker: None,
                 cases: vec![case.clone()],
             };
-            batch(args, time).map(|b| b.proof.verdict)
+            batch(args, time, &|| run.is_concluded()).map(|b| b.proof.verdict)
         };
         assert_eq!(go(1, MAX_TIME), Ok("off".into()));
         assert!(go(2, Duration::ZERO).unwrap_err().contains("too late"));
