@@ -6,7 +6,7 @@
 //! a check in front of the constructor and changes nothing in it: whatever it accepts gives exactly
 //! the matrix `CoverageMatrix::new` gives.
 //!
-//! [`matrix_from_text`] is the way in. A typed [`Firings`] has already lost what reading merges: a
+//! [`read_firings`] is the way in. A typed [`Firings`] has already lost what reading merges: a
 //! repeated key, or an exemplar listed twice for one invariant. The text still shows them.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,15 +73,6 @@ pub fn strict_matrix(
     }
 }
 
-/// Why a text gives no matrix.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Refusal {
-    /// The text itself: not JSON, a repeated key, an unknown field, a repeated hit.
-    Text(String),
-    /// The text is sound, but the matrix would not carry all of it.
-    Defects(Vec<Defect>),
-}
-
 /// The fields that [`ix_invariant_coverage::coverage::FiringsEnvelope`] adds around the firings.
 const ENVELOPE: [&str; 7] = [
     "domain",
@@ -140,12 +131,6 @@ pub fn read_firings(text: &str) -> Result<Firings, String> {
     })
 }
 
-/// The matrix of a firings text, or every reason why it would lose data.
-pub fn matrix_from_text(invariants: Vec<Invariant>, text: &str) -> Result<CoverageMatrix, Refusal> {
-    let firings = read_firings(text).map_err(Refusal::Text)?;
-    strict_matrix(invariants, firings).map_err(Refusal::Defects)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,7 +162,8 @@ mod tests {
         let enveloped = serde_json::to_string(&envelope).unwrap();
         let public = CoverageMatrix::new(catalog(&[1, 2, 3]), public);
         for t in [t, enveloped] {
-            let strict = matrix_from_text(catalog(&[1, 2, 3]), &t).ok().unwrap();
+            let read = read_firings(&t).unwrap();
+            let strict = strict_matrix(catalog(&[1, 2, 3]), read).ok().unwrap();
             assert_eq!(strict.shape(), public.shape());
             assert_eq!(strict.rank(), public.rank());
             assert_eq!(strict.redundancy_pairs(), public.redundancy_pairs());
@@ -191,7 +177,10 @@ mod tests {
             invariant,
             exemplar: e.into(),
         };
-        let refused = |ids: &[u32], t: &str| matrix_from_text(catalog(ids), t).err().unwrap();
+        let defects = |ids: &[u32], t: &str| {
+            let read = read_firings(t).unwrap();
+            strict_matrix(catalog(ids), read).err().unwrap()
+        };
         for (fired, why) in [
             (r#"{"1":["a"],"1":["b"]}"#, "repeated"),
             (r#"{"1":["a"],"\u0031":["b"]}"#, "repeated"),
@@ -200,25 +189,23 @@ mod tests {
             (r#"{"+1":["a"]}"#, "canonical"),
             (r#"{"x":["a"]}"#, "invariant id"),
         ] {
-            let Refusal::Text(m) = refused(&[1], &text(fired)) else {
-                panic!("{fired}")
-            };
+            let m = read_firings(&text(fired)).unwrap_err();
             assert!(m.contains(why), "{fired}: {m}");
         }
         let extra = text("{}").replacen('{', r#"{"note":1,"#, 1);
-        assert!(matches!(refused(&[1], &extra), Refusal::Text(m) if m.contains("note")));
+        assert!(read_firings(&extra).unwrap_err().contains("note"));
         assert_eq!(
-            refused(&[1, 1], &text(r#"{"1":["z"],"9":["a"]}"#)),
-            Refusal::Defects(vec![
+            defects(&[1, 1], &text(r#"{"1":["z"],"9":["a"]}"#)),
+            vec![
                 unknown(1, "z"),
                 Defect::UnknownInvariant { invariant: 9 },
                 Defect::DuplicateInvariant { invariant: 1 },
-            ])
+            ]
         );
         let twice = text("{}").replace(r#""id":"b""#, r#""id":"a""#);
         let d = Defect::DuplicateExemplar {
             exemplar: "a".into(),
         };
-        assert_eq!(refused(&[1], &twice), Refusal::Defects(vec![d]));
+        assert_eq!(defects(&[1], &twice), vec![d]);
     }
 }

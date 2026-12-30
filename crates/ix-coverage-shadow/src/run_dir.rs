@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-const OUTCOME: &str = "outcome.json";
+pub const CLAIM: &str = "claim.json";
+pub const OUTCOME: &str = "outcome.json";
 
 pub struct RunDir(PathBuf);
 
@@ -28,7 +29,7 @@ impl RunDir {
             }
         })?;
         let run = Self(path.to_path_buf());
-        run.write("claim.json", text(claim).as_bytes())?;
+        run.write(CLAIM, text(claim).as_bytes())?;
         Ok(run)
     }
 
@@ -51,7 +52,7 @@ impl RunDir {
 
     /// Record how the run ended. The first conclusion stands; a second one is an error.
     pub fn conclude(&self, outcome: &Value) -> Result<(), String> {
-        if !self.0.join("claim.json").is_file() {
+        if !self.0.join(CLAIM).is_file() {
             return Err(format!("{} holds no run", self.0.display()));
         }
         // Written aside, then linked: whole or absent, and a link never replaces a file.
@@ -75,7 +76,13 @@ impl RunDir {
         }
     }
 
-    /// Conclude a run that died. Should it still be alive, its own conclusion will be refused.
+    /// Whether a conclusion is there already.
+    pub fn is_concluded(&self) -> bool {
+        self.0.join(OUTCOME).exists()
+    }
+
+    /// Conclude a run that died. Should it still be alive, it stops at its next look, a worker
+    /// included, and its own conclusion is refused.
     pub fn abandon(&self, reason: &str) -> Result<(), String> {
         if reason.trim().is_empty() {
             return Err("a reason is needed".into());

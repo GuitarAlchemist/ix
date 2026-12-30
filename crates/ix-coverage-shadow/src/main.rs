@@ -4,9 +4,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use ix_coverage_shadow::compare::compare;
+use ix_coverage_shadow::compare::{compare, MAX_INPUT};
 use ix_coverage_shadow::run_dir::RunDir;
 use ix_coverage_shadow::skills::Ask;
+use ix_coverage_shadow::verify::verify;
+use ix_coverage_shadow::worker::read_file;
 
 #[derive(Parser)]
 #[command(about = "Compare coverage counts with an independent worker. Rust decides.")]
@@ -32,11 +34,20 @@ enum Command {
         /// SHA-256 of that program, from its review.
         #[arg(long, requires = "worker")]
         worker_sha256: Option<String>,
-        /// Milliseconds for one launch, all included.
+        /// Milliseconds for one launch, all included. 60000 at most.
         #[arg(long, default_value_t = 2000)]
         worker_time_ms: u64,
     },
-    /// Record that a run died. Runs nothing, and does not free its directory.
+    /// Check a concluded run again, from its raw files and its input. Launches nothing. Exits 0 when
+    /// everything holds, whatever the verdict was, and 3 otherwise.
+    Verify {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Record that a run died, and stop it if it did not. Launches nothing, and does not free its
+    /// directory.
     Abandon {
         #[arg(long)]
         out: PathBuf,
@@ -51,6 +62,12 @@ fn main() -> ExitCode {
             println!("abandoned");
             0
         }),
+        Command::Verify { input, out } => read_file(&input, MAX_INPUT)
+            .and_then(|bytes| verify(&bytes, &out))
+            .map(|v| {
+                println!("{v}");
+                0
+            }),
         Command::Compare {
             input,
             out,
@@ -70,8 +87,7 @@ fn main() -> ExitCode {
             });
             ask.transpose()
                 .and_then(|ask| {
-                    let bytes =
-                        std::fs::read(&input).map_err(|e| format!("{}: {e}", input.display()))?;
+                    let bytes = read_file(&input, MAX_INPUT)?;
                     compare(&bytes, &out, ask)
                 })
                 .map(|v| {

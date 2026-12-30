@@ -12,10 +12,13 @@
 //! For the binary of this package, not as an API: see its README.
 
 pub mod compare;
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+mod filter;
 pub mod firings;
 pub mod json;
 pub mod run_dir;
 pub mod skills;
+pub mod verify;
 pub mod worker;
 
 use sha2::{Digest, Sha256};

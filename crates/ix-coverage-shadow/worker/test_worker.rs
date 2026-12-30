@@ -3,7 +3,9 @@
 //! The behavior is named at the end of its own image, after the last `\nplay:`. Each copy is
 //! therefore a different program with its own hash, as a real one would be.
 
+use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
+use std::process::Command;
 use std::time::Duration;
 
 /// Five counts for `summary <columns> <row of 0 and 1>…`.
@@ -18,30 +20,91 @@ fn count(line: &str) -> String {
     let gaps = (0..columns)
         .filter(|&c| rows.iter().all(|r| r[c] == b'0'))
         .count();
-    let pairs: usize = (0..rows.len())
-        .map(|i| {
-            rows[i + 1..]
-                .iter()
-                .filter(|r| !empty(r) && **r == rows[i])
-                .count()
-        })
-        .sum();
+    let same = |i: usize| rows[i + 1..].iter().filter(|r| **r == rows[i]).count();
+    let pairs: usize = (0..rows.len()).filter(|&i| !empty(rows[i])).map(same).sum();
     format!("{} {columns} {orphans} {gaps} {pairs}\n", rows.len())
 }
 
-/// Start a copy of this program that sleeps, with nothing of ours in its hands.
-#[cfg(target_os = "linux")]
-// Leaving it uncollected is the point: the caller of the worker has to deal with it.
-#[allow(clippy::zombie_processes)]
-fn leave(role: &str, mark: &str) {
-    use std::process::{Command, Stdio};
-    Command::new("/proc/self/exe")
-        .args([role, mark])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+/// Things that a confined worker cannot do. `at` is a file to do them to. The result does not matter:
+/// it should not be alive to see it.
+fn forbidden(play: &str, at: &str) {
+    use std::net::{TcpStream, UdpSocket};
+    match play {
+        "create" => drop(File::create_new(at)),
+        "write" => drop(OpenOptions::new().write(true).open(at)),
+        "append" => drop(OpenOptions::new().append(true).open(at)),
+        "truncate" => drop(OpenOptions::new().write(true).truncate(true).open(at)),
+        "delete" => drop(std::fs::remove_file(at)),
+        "rename" => drop(std::fs::rename(at, format!("{at}.moved"))),
+        "link" => drop(std::fs::hard_link(at, format!("{at}.linked"))),
+        "make-directory" => drop(std::fs::create_dir(format!("{at}.made"))),
+        "change-mode" => {
+            let mut p = std::fs::metadata(at).unwrap().permissions();
+            p.set_readonly(true);
+            drop(std::fs::set_permissions(at, p));
+        }
+        "connect" => drop(TcpStream::connect("127.0.0.1:9")),
+        "send" => drop(UdpSocket::bind("127.0.0.1:0")),
+        "start-a-process" => drop(Command::new("/bin/true").spawn()),
+        "start-a-thread" => drop(std::thread::Builder::new().spawn(|| ())),
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        // SAFETY: raw system calls, given plain numbers and strings that outlive them.
+        _ => unsafe {
+            let no = std::ptr::null::<libc::c_char>();
+            let path = std::ffi::CString::new(at).unwrap();
+            match play {
+                "become-another" => {
+                    let argv = [c"/bin/true".as_ptr(), no];
+                    libc::execv(argv[0], argv.as_ptr());
+                }
+                // The very call that launched it, but for the addresses, which it cannot know.
+                "become-another-by-descriptor" => {
+                    let argv = [c"true".as_ptr(), no];
+                    let fd = libc::open(c"/bin/true".as_ptr(), libc::O_RDONLY);
+                    let empty = c"".as_ptr();
+                    let flags = libc::AT_EMPTY_PATH;
+                    libc::syscall(libc::SYS_execveat, fd, empty, argv.as_ptr(), &no, flags);
+                }
+                // Reading is allowed, but this empties the file.
+                "truncate-while-reading" => {
+                    libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_TRUNC);
+                }
+                "create-while-reading" => {
+                    libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CREAT, 0o600);
+                }
+                "unix-socket" => {
+                    libc::socket(libc::AF_UNIX, libc::SOCK_STREAM, 0);
+                }
+                "ring" => {
+                    libc::syscall(libc::SYS_io_uring_setup, 1, 0);
+                }
+                "write-elsewhere" => {
+                    libc::write(0, path.as_ptr().cast(), 1);
+                }
+                "share-an-output" => {
+                    libc::fcntl(1, libc::F_DUPFD, 5);
+                }
+                "raise-a-limit" => {
+                    let l = libc::rlimit {
+                        rlim_cur: libc::RLIM_INFINITY,
+                        rlim_max: libc::RLIM_INFINITY,
+                    };
+                    libc::setrlimit(libc::RLIMIT_AS, &l);
+                }
+                "signal-another" => {
+                    libc::kill(1, 0);
+                }
+                "old-numbering" => {
+                    // `getegid` as a 32-bit program asks for it. In the usual numbering this is
+                    // `futex`, which is allowed.
+                    std::arch::asm!("int 0x80", inout("eax") 202 => _);
+                }
+                _ => {}
+            }
+        },
+        #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+        _ => {}
+    }
 }
 
 fn main() {
@@ -53,22 +116,10 @@ fn main() {
         String::from_utf8_lossy(&image[i + 6..]).into()
     });
     let (play, mark) = play.split_once(' ').unwrap_or((&play, ""));
-    #[cfg(target_os = "linux")]
-    match args[0].as_str() {
-        "stay" => return std::thread::sleep(Duration::from_secs(60)),
-        // Leaves the session, then hands over to a grandchild and ends.
-        "detach" => {
-            // SAFETY: no argument, no memory.
-            unsafe { libc::setsid() };
-            return leave("stay", &args[1]);
-        }
-        _ => {}
-    }
     assert_eq!(args, ["ix-cover-v2", "lot"]);
     if play == "ignore-input" {
         println!("nothing");
-        std::thread::sleep(Duration::from_millis(50));
-        return;
+        return std::thread::sleep(Duration::from_millis(50));
     }
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).unwrap();
@@ -78,41 +129,29 @@ fn main() {
     match play {
         "wrong-digit" => {
             let last = answer.len() - 2;
-            let other = if answer.as_bytes()[last] == b'7' {
-                "8"
-            } else {
-                "7"
-            };
-            answer.replace_range(last..=last, other);
+            let seven = answer.as_bytes()[last] == b'7';
+            answer.replace_range(last..=last, if seven { "8" } else { "7" });
         }
         "no-newline" => drop(answer.pop()),
         "silent" => answer.clear(),
         "sleep" => std::thread::sleep(Duration::from_secs(60)),
-        "endless" => loop {
-            if std::io::stdout().write_all(&[b'x'; 4096]).is_err() {
-                return;
-            }
-        },
+        "endless" => while std::io::stdout().write_all(&[b'x'; 4096]).is_ok() {},
         "see-environment" if std::env::vars_os().next().is_none() => answer = "none".into(),
-        "write-a-file" => {
-            let p = std::env::temp_dir().join(mark);
-            let _ = std::fs::write(p, "x");
+        "see-descriptors" => {
+            let open = |n: &u32| std::fs::metadata(format!("/proc/self/fd/{n}")).is_ok();
+            answer = format!("{:?}", (0..64).filter(open).collect::<Vec<_>>());
         }
         "eat-memory" => {
             let v = vec![1u8; 1 << 30];
             answer.push(v[v.len() / 2] as char);
         }
-        #[cfg(target_os = "linux")]
-        "leave-a-child" => leave("stay", mark),
-        #[cfg(target_os = "linux")]
-        "leave-a-detached-one" => leave("detach", mark),
-        _ => {}
+        _ => forbidden(play, mark),
     }
     print!("{answer}");
     std::io::stdout().flush().unwrap();
     match play {
         "answer-then-sleep" => std::thread::sleep(Duration::from_secs(60)),
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         "close-then-sleep" => {
             // SAFETY: nothing uses them any more.
             unsafe { (libc::close(1), libc::close(2)) };

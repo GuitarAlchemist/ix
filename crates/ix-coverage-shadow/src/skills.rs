@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ix_invariant_coverage::{Invariant, InvariantStatus};
 use ix_registry::linkme::{self, distributed_slice};
@@ -11,13 +11,22 @@ use ix_types::Value as Slot;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::firings::{matrix_from_text, read_firings};
+use crate::firings::{read_firings, strict_matrix};
 use crate::run_dir::RunDir;
 use crate::sha256;
 use crate::worker::{Limits, Worker};
 
 pub const BATCH_SKILL: &str = "coverage_shadow.batch";
 pub const SUMMARY_SKILL: &str = "coverage_shadow.summary";
+
+/// Most rows and columns of one case. The protocol of the worker has the same.
+pub const MAX_ROWS: usize = 128;
+pub const MAX_COLUMNS: usize = 64;
+
+/// Bounds of what IX computes for one batch, next to those of the worker: digits compared, and time,
+/// looked at before each case.
+const MAX_WORK: usize = 1 << 26;
+const MAX_TIME: Duration = Duration::from_secs(30);
 
 /// A question for the matrix. `firings` is the raw JSON text, so that nothing is lost before the
 /// strict reader sees it.
@@ -94,12 +103,32 @@ pub struct SummaryArgs {
 }
 
 /// IX counts every case; then, and only then, the worker is asked and compared byte for byte.
-fn batch(args: BatchArgs) -> Result<BatchResult, String> {
+fn batch(args: BatchArgs, time: Duration) -> Result<BatchResult, String> {
     let of = Expected::of(args.batch, &args.cases);
     let run = RunDir::open(Path::new(&args.run_dir));
+    let abandoned = || run.is_concluded();
+    let (start, mut work) = (Instant::now(), 0);
     let (mut request, mut counts) = (String::new(), String::new());
     for case in &args.cases {
         let refused = |why: String| format!("case {:?}: {why}", case.id);
+        if start.elapsed() > time {
+            return Err(refused("too late, the batch had its time".into()));
+        }
+        if abandoned() {
+            return Err(refused("the run was abandoned".into()));
+        }
+        let f = read_firings(&case.firings).map_err(refused)?;
+        let (rows, columns) = (case.catalog.len(), f.exemplars.len());
+        if rows > MAX_ROWS || columns > MAX_COLUMNS {
+            return Err(refused(format!(
+                "{rows} rows and {columns} columns, too large"
+            )));
+        }
+        // Finding equal rows compares each with each.
+        work += rows * rows * columns;
+        if work > MAX_WORK {
+            return Err(refused("too much work for one batch".into()));
+        }
         let catalog = case.catalog.iter().map(|&id| Invariant {
             id,
             domain: String::new(),
@@ -107,8 +136,8 @@ fn batch(args: BatchArgs) -> Result<BatchResult, String> {
             artifact: String::new(),
             status: InvariantStatus::Tested,
         });
-        let m = matrix_from_text(catalog.collect(), &case.firings)
-            .map_err(|r| refused(format!("{r:?}")))?;
+        let m = strict_matrix(catalog.collect(), f.clone())
+            .map_err(|defects| refused(format!("{defects:?}")))?;
         let (rows, columns) = m.shape();
         counts += &format!(
             "{rows} {columns} {} {} {}\n",
@@ -117,7 +146,6 @@ fn batch(args: BatchArgs) -> Result<BatchResult, String> {
             m.redundancy_pairs().len()
         );
         // Written from the firings, not from the matrix: an error of the matrix would show.
-        let f = read_firings(&case.firings).map_err(refused)?;
         request += &format!("summary {columns}");
         for id in &case.catalog {
             let hits = f.fired.get(id);
@@ -138,7 +166,7 @@ fn batch(args: BatchArgs) -> Result<BatchResult, String> {
 
     let (verdict, cause, answer) = match &args.worker {
         None => ("off", None, None),
-        Some(ask) => match launch(ask, request.as_bytes()) {
+        Some(ask) => match launch(ask, request.as_bytes(), &abandoned) {
             Ok(a) if a == rust.as_bytes() => ("agree", None, Some(a)),
             Ok(a) => ("refused", Some("the answers differ".to_string()), Some(a)),
             Err(why) => ("refused", Some(why), None),
@@ -159,7 +187,7 @@ fn batch(args: BatchArgs) -> Result<BatchResult, String> {
     })
 }
 
-fn launch(ask: &Ask, request: &[u8]) -> Result<Vec<u8>, String> {
+fn launch(ask: &Ask, request: &[u8], stop: &dyn Fn() -> bool) -> Result<Vec<u8>, String> {
     let limits = Limits {
         time: Duration::from_millis(ask.time_ms),
         output: 1 << 20,
@@ -169,6 +197,7 @@ fn launch(ask: &Ask, request: &[u8]) -> Result<Vec<u8>, String> {
         &["ix-cover-v2", "lot"],
         request,
         limits,
+        stop,
     )
 }
 
@@ -249,7 +278,7 @@ const fn skill(name: &'static str, doc: &'static str, fn_ptr: ToolFn) -> ToolDes
 #[distributed_slice(IX_TOOLS)]
 #[linkme(crate = linkme)]
 static BATCH: ToolDescriptor = skill(BATCH_SKILL, "Count one batch, then compare.", |s| {
-    typed(s, batch)
+    typed(s, |args| batch(args, MAX_TIME))
 });
 
 #[distributed_slice(IX_TOOLS)]
@@ -312,6 +341,33 @@ mod tests {
         assert!(verdict(&[1], vec![other])
             .unwrap_err()
             .contains("not for its cases"));
+    }
+
+    #[test]
+    fn a_batch_stops_when_its_time_is_over_or_its_run_is() {
+        let p = std::env::temp_dir().join(format!("ix-shadow-batch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        let run = RunDir::claim(&p, &Value::Null).unwrap();
+        let case = Case {
+            id: "x".into(),
+            catalog: vec![],
+            firings: r#"{"exemplars": [], "fired": {}}"#.into(),
+        };
+        let go = |batch_number, time| {
+            let args = BatchArgs {
+                batch: batch_number,
+                run_dir: p.to_str().unwrap().into(),
+                worker: None,
+                cases: vec![case.clone()],
+            };
+            batch(args, time).map(|b| b.proof.verdict)
+        };
+        assert_eq!(go(1, MAX_TIME), Ok("off".into()));
+        assert!(go(2, Duration::ZERO).unwrap_err().contains("too late"));
+        run.abandon("enough").unwrap();
+        assert!(go(3, MAX_TIME).unwrap_err().contains("abandoned"));
+        assert!(!p.join("batch-2.rust.txt").exists() && !p.join("batch-3.rust.txt").exists());
+        let _ = std::fs::remove_dir_all(p);
     }
 
     #[test]

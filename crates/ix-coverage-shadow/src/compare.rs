@@ -15,7 +15,10 @@ use crate::{json as strict, sha256};
 
 /// Cases in one launch: starting the program costs far more than answering one case.
 const BATCH: usize = 4096;
-const MAX_INPUT: usize = 64 << 20;
+/// Bounds of one run. With those of a batch, they bound the whole of it.
+pub const MAX_INPUT: u64 = 16 << 20;
+const MAX_CASES: usize = 16 * BATCH;
+const MAX_WORKER_MS: u64 = 60_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,22 +26,40 @@ struct Input {
     cases: Vec<Case>,
 }
 
+/// The cases of an input, read strictly.
+pub fn read(input: &[u8]) -> Result<Vec<Case>, String> {
+    if input.len() as u64 > MAX_INPUT {
+        return Err("input: too large".into());
+    }
+    let text = std::str::from_utf8(input).map_err(|e| format!("input: {e}"))?;
+    let Input { cases } = strict::from_str(text).map_err(|e| format!("input: {e}"))?;
+    if cases.is_empty() || cases.len() > MAX_CASES {
+        return Err(format!(
+            "input: {} cases, not 1 to {MAX_CASES}",
+            cases.len()
+        ));
+    }
+    let mut ids = BTreeSet::new();
+    match cases.iter().find(|c| !ids.insert(&c.id)) {
+        Some(twice) => Err(format!("input: case {:?} appears twice", twice.id)),
+        None => Ok(cases),
+    }
+}
+
+/// How the cases are split, decided before anything runs.
+pub fn plan(cases: &[Case]) -> impl Iterator<Item = (Expected, &[Case])> {
+    let batches = (1u32..).zip(cases.chunks(BATCH));
+    batches.map(|(batch, cases)| (Expected::of(batch, cases), cases))
+}
+
 /// Compare the cases of `input` in the new directory `out`. Without `worker`, nothing is launched
 /// and the verdict is `off`.
 ///
 /// An error means that there is no result. It is written down as well, once the run is claimed.
 pub fn compare(input: &[u8], out: &Path, worker: Option<Ask>) -> Result<Value, String> {
-    if input.len() > MAX_INPUT {
-        return Err("the input is too large".into());
-    }
-    let text = std::str::from_utf8(input).map_err(|e| format!("input: {e}"))?;
-    let Input { cases } = strict::from_str(text).map_err(|e| format!("input: {e}"))?;
-    let mut ids = BTreeSet::new();
-    if let Some(twice) = cases.iter().find(|c| !ids.insert(&c.id)) {
-        return Err(format!("input: case {:?} appears twice", twice.id));
-    }
-    if cases.is_empty() {
-        return Err("input: no case".into());
+    let cases = read(input)?;
+    if worker.as_ref().is_some_and(|w| w.time_ms > MAX_WORKER_MS) {
+        return Err(format!("a worker has {MAX_WORKER_MS} ms at most"));
     }
     let mut outcome = json!({
         "authority": "rust",
@@ -76,9 +97,10 @@ fn pipeline(run: &RunDir, cases: Vec<Case>, worker: Option<Ask>) -> Result<Value
         spec.stages.insert(name, stage);
     };
     let (mut expected, mut from) = (vec![], vec![]);
-    for (batch, cases) in (1u32..).zip(cases.chunks(BATCH)) {
+    for (of, cases) in plan(&cases) {
+        let batch = of.batch;
         let name = format!("batch-{batch}");
-        expected.push(Expected::of(batch, cases));
+        expected.push(of);
         from.push(json!({ "from": name }));
         let args = BatchArgs {
             batch,

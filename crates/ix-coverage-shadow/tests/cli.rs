@@ -168,7 +168,7 @@ fn an_input_that_would_lose_data_gives_no_result() {
             "appears twice",
             false,
         ),
-        (json!({"cases": []}).to_string(), "no case", false),
+        (json!({"cases": []}).to_string(), "0 cases", false),
     ]
     .into_iter()
     .enumerate()
@@ -183,8 +183,125 @@ fn an_input_that_would_lose_data_gives_no_result() {
     }
 }
 
+#[test]
+fn what_is_too_large_is_refused_before_it_costs() {
+    let p = Place::new("large");
+    let names: Vec<String> = (0..65).map(|i| format!("e{i}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let one = |id: usize, rows: u32, columns: usize| {
+        let f = firings(&names[..columns], json!({}));
+        json!({"id": id.to_string(), "catalog": (0..rows).collect::<Vec<_>>(), "firings": f})
+    };
+    let many = |n: usize| (0..n).map(|i| one(i, 128, 64)).collect::<Vec<_>>();
+    for (i, (cases, why)) in [
+        (vec![one(0, 129, 1)], "129 rows"),
+        (vec![one(0, 1, 65)], "65 columns"),
+        // 64 of the largest make 2^26.
+        (many(65), "too much work"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let input = p.write("in.json", json!({ "cases": cases }));
+        let (code, _, err) = compare(&input, &p.at(&format!("run-{i}")), &[]);
+        assert!(code == 3 && err.contains(why), "{why}: {err}");
+    }
+    let input = p.write("in.json", json!({"cases": many(64)}));
+    assert_eq!(compare(&input, &p.at("fits"), &[]).0, 0);
+    let small: Vec<Value> = (0..65_537).map(|i| one(i, 0, 0)).collect();
+    let too_many = p.write("many.json", json!({ "cases": small }));
+    let (code, _, err) = compare(&too_many, &p.at("never"), &[]);
+    assert!(code == 3 && err.contains("65537 cases"), "{err}");
+    let long = ["--worker", "x", "--worker-sha256", "0", "--worker-time-ms"];
+    let (code, _, err) = compare(&input, &p.at("never"), &[&long[..], &["60001"]].concat());
+    assert!(code == 3 && err.contains("60000 ms at most"), "{err}");
+    let file = std::fs::File::options().write(true).open(&input).unwrap();
+    file.set_len((16 << 20) + 1).unwrap();
+    let (code, _, err) = compare(&input, &p.at("never"), &[]);
+    assert!(code == 3 && err.contains("larger than") && !p.at("never").exists());
+}
+
+fn verify(input: &Path, out: &Path) -> (i32, String, String) {
+    let paths = [
+        "--input",
+        input.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+    ];
+    shadow(&[&["verify"], &paths[..]].concat())
+}
+
+/// `outcome.json` is read-only, which stops an accident and not its owner.
+fn rewrite(file: &Path, change: impl Fn(String) -> String) {
+    let before = std::fs::read_to_string(file).unwrap();
+    let after = change(before.clone());
+    assert_ne!(before, after);
+    std::fs::remove_file(file)
+        .or_else(|_| {
+            let mut p = std::fs::metadata(file)?.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            std::fs::set_permissions(file, p)?;
+            std::fs::remove_file(file)
+        })
+        .unwrap();
+    std::fs::write(file, after).unwrap();
+}
+
+#[test]
+fn a_run_is_checked_again_from_its_raw_files() {
+    let p = Place::new("verify");
+    let input = p.write("in.json", cases(300));
+    let fresh = |name: &str| {
+        assert_eq!(compare(&input, &p.at(name), &[]).0, 0);
+        p.at(name)
+    };
+    let (code, out, err) = verify(&input, &fresh("whole"));
+    assert_eq!(code, 0, "{err}");
+    let expected = json!({"verified": true, "verdict": "off", "cases": 300});
+    assert_eq!(serde_json::from_str::<Value>(&out).unwrap(), expected);
+
+    let other = p.write("other.json", cases(299));
+    assert!(verify(&other, &p.at("whole"))
+        .2
+        .contains("not for its cases"));
+    for (i, (file, from, to, why)) in [
+        ("batch-1.rust.txt", "3 3 3 3 0", "3 3 3 3 1", "counts of IX"),
+        (
+            "batch-1.request.txt",
+            "summary 3 000",
+            "summary 3 001",
+            "the request",
+        ),
+        ("outcome.json", "\"off\"", "\"agree\"", "verdict"),
+        (
+            "outcome.json",
+            "\n  \"cases\": 300",
+            "\n  \"cases\": 301",
+            "does not follow",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let run = fresh(&format!("run-{i}"));
+        rewrite(&run.join(file), |t| t.replace(from, to));
+        let (code, _, err) = verify(&input, &run);
+        assert!(code == 3 && err.contains(why), "{file}: {err}");
+    }
+    let run = fresh("claimed-for-another");
+    rewrite(&run.join("claim.json"), |t| t.replace("null", "\"0\""));
+    assert!(verify(&input, &run).2.contains("not for this run"));
+    let run = fresh("more");
+    std::fs::write(run.join("batch-2.rust.txt"), "").unwrap();
+    assert!(verify(&input, &run).2.contains("not part of the run"));
+    // Neither a dead run nor a failed one passes.
+    std::fs::create_dir(p.at("dead")).unwrap();
+    assert_eq!(verify(&input, &p.at("dead")).0, 3);
+}
+
 /// Where a worker cannot be controlled, it is not launched. The counts of IX are given all the same.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 #[test]
 fn a_worker_is_refused_here() {
     let p = Place::new("refused");
@@ -200,7 +317,7 @@ fn a_worker_is_refused_here() {
     assert!(!p.at("run").join("batch-1.worker.txt").exists());
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod with_a_worker {
     use super::*;
     use sha2::{Digest, Sha256};
@@ -250,7 +367,7 @@ mod with_a_worker {
     }
 
     /// Repeat `f` until it gives something, for ten seconds at most.
-    fn wait<T>(f: impl Fn() -> Option<T>) -> T {
+    fn wait<T>(mut f: impl FnMut() -> Option<T>) -> T {
         for _ in 0..1000 {
             if let Some(t) = f() {
                 return t;
@@ -301,6 +418,37 @@ mod with_a_worker {
     }
 
     #[test]
+    fn abandoned_while_the_worker_runs() {
+        let p = Place::new("live");
+        let input = p.write("in.json", cases(2));
+        let run = p.at("run");
+        let mut running = Command::new(env!("CARGO_BIN_EXE_ix-coverage-shadow"))
+            .args(["compare", "--input", input.to_str().unwrap()])
+            .args(["--out", run.to_str().unwrap()])
+            .args(worker(&p, "sleep"))
+            .args(["--worker-time-ms", "60000"])
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let of = running.id();
+        let child = |(pid, _, parent)| (parent == of).then_some(pid);
+        let worker = wait(|| processes().into_iter().find_map(child));
+        let abandon = [
+            "abandon",
+            "--reason",
+            "enough",
+            "--out",
+            run.to_str().unwrap(),
+        ];
+        assert_eq!(shadow(&abandon).0, 0);
+        // It stops long before its worker would have.
+        let status = wait(|| running.try_wait().unwrap());
+        assert_eq!(status.code(), Some(3));
+        assert!(!processes().iter().any(|(pid, _, _)| *pid == worker));
+        assert_eq!(p.outcome("run")["reason"], "enough");
+    }
+
+    #[test]
     fn an_independent_worker_agrees_over_several_batches() {
         let p = Place::new("agree");
         let input = p.write("in.json", cases(4100));
@@ -314,6 +462,7 @@ mod with_a_worker {
             let read = |k: &str| std::fs::read(p.at("run").join(format!("{b}.{k}.txt"))).unwrap();
             assert_eq!(read("rust"), read("worker"));
         }
+        assert_eq!(verify(&input, &p.at("run")).0, 0);
         let program = std::fs::read(p.at("good")).unwrap();
         assert_eq!(v["worker_sha256"], json!(hash(&program)));
         assert_eq!(
@@ -322,6 +471,11 @@ mod with_a_worker {
         );
         // Same input, same worker, another directory: the same conclusion, launched again.
         assert_eq!(ask(&p, "good", &input, "again", "20000"), (0, v));
+        rewrite(&p.at("again").join("outcome.json"), |t| {
+            t.replace("\"answer_sha256\": \"", "\"answer_sha256\": \"0")
+        });
+        let (code, _, err) = verify(&input, &p.at("again"));
+        assert!(code == 3 && err.contains("answer kept"), "{err}");
     }
 
     #[test]
@@ -338,13 +492,24 @@ mod with_a_worker {
             ("sleep", "time limit"),
             ("standard-error", "standard error"),
             ("exit-2", "ended with"),
-            ("leave-a-detached-one", "behind"),
+            ("start-a-process", "SIGSYS"),
         ] {
             let (code, v) = ask(&p, play, &input, &format!("run-{play}"), "1500");
             assert_eq!((code, &v["verdict"]), (2, &json!("refused")), "{play}");
             let cause = v["batches"][0]["proof"]["cause"].as_str().unwrap();
             assert!(cause.contains(why), "{play}: {cause}");
             assert_eq!(rust(&format!("run-{play}")), rust("alone"), "{play}");
+            // The refusal itself holds; made into an agreement, it does not.
+            let run = p.at(&format!("run-{play}"));
+            assert_eq!(verify(&input, &run).0, 0, "{play}");
+            rewrite(&run.join("outcome.json"), |t| {
+                let mut v: Value = serde_json::from_str(&t).unwrap();
+                v["verdict"] = json!("agree");
+                v["batches"][0]["proof"]["verdict"] = json!("agree");
+                v["batches"][0]["proof"]["cause"] = Value::Null;
+                v.to_string()
+            });
+            assert_eq!(verify(&input, &run).0, 3, "{play}");
         }
     }
 
