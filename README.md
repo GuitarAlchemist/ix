@@ -210,6 +210,7 @@ Music set-theory and the GA voicing-index (OPTIC-K) pipeline. Internal-tier — 
 | ix-autoresearch | Internal | Karpathy-style edit-eval-iterate kernel + target adapters for IX subsystems |
 | ix-quality-trend | Internal | Aggregates quality snapshots over time into an executive markdown trend report |
 | ix-invariant-coverage | Internal | Measures invariant-catalog optimality: rank, redundancy, orphans, coverage gaps |
+| ix-coverage-shadow | Internal | Experiment: compares the coverage counts with an independent worker program; Rust decides, off unless a worker is named, no cache |
 | ix-quality-validate | Internal | CI validator: every `state/quality/*.json` against the dashboard-envelope schema |
 | ix-registrar | Internal | Federation/registrar deep module: root discovery, catalog.jsonl serialization, repo-scoped drift gate — payload-agnostic substrate for ix-streeling and ix-value |
 | ix-streeling | Internal | Streeling University — federated learnings catalog + campus index over the ecosystem's docs |
