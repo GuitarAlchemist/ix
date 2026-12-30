@@ -4,7 +4,6 @@
 //! therefore a different program with its own hash, as a real one would be.
 
 use std::io::{Read, Write};
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// Five counts for `summary <columns> <row of 0 and 1>…`.
@@ -35,6 +34,7 @@ fn count(line: &str) -> String {
 // Leaving it uncollected is the point: the caller of the worker has to deal with it.
 #[allow(clippy::zombie_processes)]
 fn leave(role: &str, mark: &str) {
+    use std::process::{Command, Stdio};
     Command::new("/proc/self/exe")
         .args([role, mark])
         .stdin(Stdio::null())
