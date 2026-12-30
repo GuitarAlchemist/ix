@@ -83,6 +83,10 @@ pub struct DefSite {
     /// 1-based line range of the definition.
     pub line_start: usize,
     pub line_end: usize,
+    /// Byte offset at which the definition starts in its file. Matches
+    /// [`ix_code::semantic::CallEdge::caller_start_byte`].
+    #[serde(default)]
+    pub start_byte: usize,
 }
 
 impl DefSite {
@@ -113,7 +117,9 @@ pub struct FileIndex {
     pub crate_name: String,
     /// Module path within the crate, excluding the crate root itself.
     pub module_path: Vec<String>,
-    /// Free-function definitions found in this file, keyed by name.
+    /// Free-function definitions found in this file, keyed by name. When several
+    /// share a name, the outermost is kept: a function at file scope is never
+    /// hidden by one in an inline module, a trait or another function.
     pub free_fns: HashMap<String, DefSite>,
     /// Inherent methods, keyed by `(type_name, method_name)`.
     pub inherent_methods: HashMap<(String, String), DefSite>,
@@ -520,6 +526,9 @@ fn extract_free_functions(
     let name_idx = query.capture_index_for_name("fn.name");
     let item_idx = query.capture_index_for_name("fn.item");
 
+    // Depth in the syntax tree of the definition kept for each name.
+    let mut kept_depth: HashMap<String, usize> = HashMap::new();
+
     let mut cursor = QueryCursor::new();
     let mut matches = cursor.matches(&query, root, bytes);
     while let Some(m) = matches.next() {
@@ -545,6 +554,11 @@ fn extract_free_functions(
         let Ok(name) = name_node.utf8_text(bytes) else {
             continue;
         };
+        let depth = std::iter::successors(item_node.parent(), |n| n.parent()).count();
+        if kept_depth.get(name).is_some_and(|kept| *kept < depth) {
+            continue;
+        }
+        kept_depth.insert(name.to_string(), depth);
         let start = item_node.start_position().row + 1;
         let end = item_node.end_position().row + 1;
 
@@ -554,6 +568,7 @@ fn extract_free_functions(
             module_path: module_path.to_vec(),
             line_start: start,
             line_end: end,
+            start_byte: item_node.start_byte(),
         };
         file_index.free_fns.insert(name.to_string(), def);
     }
@@ -612,6 +627,7 @@ fn walk_impls(
                             module_path: module_path.to_vec(),
                             line_start: start,
                             line_end: end,
+                            start_byte: child.start_byte(),
                         };
                         if let Some(tname) = trait_name.as_ref() {
                             file_index
@@ -783,6 +799,26 @@ fn walk_scoped_for_use(node: Node, bytes: &[u8], out: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── free functions of the same name ─────────────────────────────────
+
+    #[test]
+    fn a_free_function_at_file_scope_is_not_hidden_by_a_deeper_homonym() {
+        for deeper in [
+            "fn outer() { fn f() {} }",
+            "mod inner { fn f() {} }",
+            "trait T { fn f() {} }",
+        ] {
+            for source in [
+                format!("fn f() {{}}\n{deeper}\n"),
+                format!("{deeper}\nfn f() {{}}\n"),
+            ] {
+                let file = parse_file("lib.rs", "mini", &[], &source).expect("parses");
+                let expected = if source.starts_with("fn f") { 1 } else { 2 };
+                assert_eq!(file.free_fns["f"].line_start, expected, "{source}");
+            }
+        }
+    }
 
     // ── extract_package_name ────────────────────────────────────────────
 
@@ -1044,6 +1080,7 @@ use crate::eigen::{jacobi, lanczos};
             module_path: vec!["eigen".to_string()],
             line_start: 42,
             line_end: 103,
+            start_byte: 0,
         };
         assert_eq!(
             def.to_fn_id("jacobi"),

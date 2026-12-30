@@ -7,11 +7,11 @@
 //!
 //! # MVP scope
 //!
-//! - **Caller/callee** walks operate on **free functions only**. Edges
-//!   where the caller is an impl-block method fall back to a best-effort
-//!   bare-name match and may under-count or misattribute. Full
-//!   method-as-caller support is deferred to v2. A callers walk counts the
-//!   calls it could not follow and says so in its trace.
+//! - **Caller/callee** walks operate on **free functions only**. A call made
+//!   in a method, or in a function that another of the same name hides from
+//!   the index, is never credited to its homonym. Full method-as-caller
+//!   support is deferred to v2. A callers walk counts the calls it could not
+//!   follow and says so in its trace.
 //! - **Git co-change** uses [`ix_code::trajectory::compute_trajectory`]
 //!   internally; the walk can only succeed when the workspace is a git
 //!   working tree. Outside a git working tree the walk returns an empty
@@ -86,6 +86,10 @@ impl WalkStrategy {
         }
     }
 }
+
+/// Calls grouped by the bare name of their target, each with the path and the
+/// index of its file.
+type CallsByName<'i> = HashMap<&'i str, Vec<(&'i str, &'i FileIndex, &'i CallEdge)>>;
 
 /// The walker. Owns a resolver and a lazily-computed reverse adjacency,
 /// borrows the index.
@@ -249,10 +253,13 @@ impl<'a> Walker<'a> {
         start: Instant,
         bundle: &mut ContextBundle,
     ) {
-        let calls = self.free_fn_calls_by_name();
+        // Built by the first node that needs it: a walk with no budget or no
+        // depth must not pay for a pass over the whole index.
+        let mut table: Option<CallsByName> = None;
 
         // What the walk leaves out goes in the trace: an incomplete answer must
         // not read as complete.
+        let mut stopped_at = 0usize;
         let mut depth_limited = 0usize;
         let mut non_free_callers = 0usize;
         let mut unresolved = 0usize;
@@ -266,28 +273,41 @@ impl<'a> Walker<'a> {
 
         'walk: while let Some((node_id, node_name, depth)) = frontier.pop_front() {
             if self.budget_exceeded(&budget, start, bundle) {
+                stopped_at += 1;
                 break;
             }
             if depth >= max_depth {
                 depth_limited += 1;
                 continue;
             }
+            let calls = match &table {
+                Some(calls) => calls,
+                None => {
+                    let stop = |b: &mut ContextBundle| self.budget_exceeded(&budget, start, b);
+                    match self.free_fn_calls_by_name(root_id, stop, bundle) {
+                        Some(calls) => table.insert(calls),
+                        None => {
+                            stopped_at += 1;
+                            break;
+                        }
+                    }
+                }
+            };
             for (file_path, file_index, call) in calls.get(node_name.as_str()).into_iter().flatten()
             {
                 if self.budget_exceeded(&budget, start, bundle) {
+                    stopped_at += 1;
                     break 'walk;
                 }
 
-                let calls_node = match self.resolver.resolve(
-                    &call.callee_hint,
-                    file_path,
-                    &file_index.crate_name,
-                    &file_index.module_path,
-                ) {
-                    ResolvedOrAmbiguous::Resolved { id } => id == node_id,
+                let target = self.resolve_call(file_path, file_index, call);
+                let calls_node = match &target {
+                    ResolvedOrAmbiguous::Resolved { id } => *id == node_id,
                     ResolvedOrAmbiguous::Ambiguous { candidates } => candidates.contains(&node_id),
                     ResolvedOrAmbiguous::Unresolved { .. } => {
-                        unresolved += 1;
+                        // A nested function that the index does not list is not
+                        // this node: nothing is missing.
+                        unresolved += usize::from(call.nested_callee_start_byte.is_none());
                         false
                     }
                 };
@@ -296,16 +316,19 @@ impl<'a> Walker<'a> {
                 }
 
                 // For MVP, only free-fn callers are handled.
-                let Some(caller_def) = file_index.free_fns.get(&call.caller) else {
+                let Some(caller_def) = file_index
+                    .free_fns
+                    .get(&call.caller)
+                    .filter(|def| call.caller_start_byte == Some(def.start_byte))
+                else {
                     non_free_callers += 1;
                     continue;
                 };
                 let caller_id = caller_def.to_fn_id(&call.caller);
 
-                // Add edge from caller -> current node (a call into the node).
-                let target = ResolvedOrAmbiguous::Resolved {
-                    id: node_id.clone(),
-                };
+                // Add edge from caller -> current node, as the resolver gave it:
+                // an ambiguous call is a possible call into the node, and the
+                // callers beyond it are possible callers.
                 bundle.edges.push(ContextEdge {
                     from: caller_id.clone(),
                     to: target.clone(),
@@ -335,7 +358,15 @@ impl<'a> Walker<'a> {
             }
         }
 
+        if bundle.truncated {
+            stopped_at += frontier.len();
+        }
         for (count, what) in [
+            (
+                stopped_at,
+                "function(s) reached when the budget ran out: their callers may be missing"
+                    .to_string(),
+            ),
             (
                 depth_limited,
                 format!(
@@ -344,7 +375,9 @@ impl<'a> Walker<'a> {
             ),
             (
                 non_free_callers,
-                "call(s) from methods or nested functions: not followed".to_string(),
+                "call(s) from methods, or from functions hidden by another of the same name: \
+                 not followed"
+                    .to_string(),
             ),
             (
                 unresolved,
@@ -395,18 +428,13 @@ impl<'a> Walker<'a> {
                 continue;
             };
             for edge in &file_index.call_graph.edges {
-                if edge.caller != name {
+                if edge.caller != name || edge.caller_start_byte != Some(def.start_byte) {
                     continue;
                 }
                 if self.budget_exceeded(&budget, start, bundle) {
                     return;
                 }
-                let resolved = self.resolver.resolve(
-                    &edge.callee_hint,
-                    &def.file,
-                    &file_index.crate_name,
-                    &file_index.module_path,
-                );
+                let resolved = self.resolve_call(&def.file, file_index, edge);
 
                 let ctx_edge = ContextEdge {
                     from: node_id.clone(),
@@ -667,6 +695,36 @@ impl<'a> Walker<'a> {
         }
     }
 
+    // ── Call targets ────────────────────────────────────────────────────
+
+    /// Resolve the target of one call of `file_index`. A bare call to a function
+    /// nested around it reaches that one, whatever the index lists under the
+    /// same name.
+    fn resolve_call(
+        &self,
+        file_path: &str,
+        file_index: &FileIndex,
+        call: &CallEdge,
+    ) -> ResolvedOrAmbiguous {
+        if let Some(start_byte) = call.nested_callee_start_byte {
+            let name = call.callee_name();
+            return match file_index.free_fns.get(name) {
+                Some(def) if def.start_byte == start_byte => ResolvedOrAmbiguous::Resolved {
+                    id: def.to_fn_id(name),
+                },
+                _ => ResolvedOrAmbiguous::Unresolved {
+                    hint: name.to_string(),
+                },
+            };
+        }
+        self.resolver.resolve(
+            &call.callee_hint,
+            file_path,
+            &file_index.crate_name,
+            &file_index.module_path,
+        )
+    }
+
     // ── Reverse adjacency ───────────────────────────────────────────────
 
     /// Group every call in the workspace that may reach a free function by the
@@ -676,8 +734,17 @@ impl<'a> Walker<'a> {
     /// Method calls are left out, since they never resolve to a free function. A
     /// call through a renamed import (`use a::f as g; g()`) is listed under both
     /// names.
-    fn free_fn_calls_by_name(&self) -> HashMap<&str, Vec<(&str, &FileIndex, &CallEdge)>> {
-        let mut out: HashMap<&str, Vec<(&str, &FileIndex, &CallEdge)>> = HashMap::new();
+    ///
+    /// `stop` is asked before each file. When it says yes, the trace says how far
+    /// the reading went and there is no table: half of one would give answers
+    /// that depend on the speed of the machine.
+    fn free_fn_calls_by_name(
+        &self,
+        root_id: &str,
+        stop: impl Fn(&mut ContextBundle) -> bool,
+        bundle: &mut ContextBundle,
+    ) -> Option<CallsByName<'_>> {
+        let mut out = CallsByName::new();
 
         // Sort file entries for deterministic construction. HashMap iteration
         // is per-process stable but not cross-process stable, and the replay
@@ -685,7 +752,16 @@ impl<'a> Walker<'a> {
         let mut file_entries: Vec<(&String, &FileIndex)> = self.index.files.iter().collect();
         file_entries.sort_by(|a, b| a.0.cmp(b.0));
 
-        for (file_path, file_index) in file_entries {
+        let files = file_entries.len();
+        for (read, (file_path, file_index)) in file_entries.into_iter().enumerate() {
+            if stop(bundle) {
+                let reason =
+                    format!("calls read in {read} of {files} file(s): no caller looked up");
+                push_step(bundle, root_id, WalkAction::BudgetSkip { reason });
+                return None;
+            }
+            #[cfg(test)]
+            FILES_READ.with(|n| n.set(n.get() + 1));
             for edge in &file_index.call_graph.edges {
                 let name = match &edge.callee_hint {
                     CalleeHint::MethodCall { .. } => continue,
@@ -707,7 +783,7 @@ impl<'a> Walker<'a> {
             }
         }
 
-        out
+        Some(out)
     }
 
     // ── Budget ──────────────────────────────────────────────────────────
@@ -743,6 +819,13 @@ impl<'a> Walker<'a> {
             false
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Files read by [`Walker::free_fn_calls_by_name`], so that a test can tell
+    /// whether a walk paid for the table.
+    static FILES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 // ---------------------------------------------------------------------------
@@ -994,7 +1077,7 @@ pub fn consumer() {
         assert_eq!(
             skips(&bundle),
             [
-                "1 call(s) from methods or nested functions: not followed",
+                NOT_LISTED,
                 "1 call(s) to a function of the same name: target not resolved, callers may be missing",
             ]
         );
@@ -1021,6 +1104,248 @@ pub fn consumer() {
             WalkBudget::default_generous(),
         );
         assert_eq!(labels(&bundle), ["jacobi", "consumer"]);
+    }
+
+    /// The calls the walk recorded, as (line of the caller, line of the call).
+    fn calls(bundle: &ContextBundle) -> Vec<(usize, usize)> {
+        let line = |id: &str| -> usize {
+            let after = id.rsplit("#L").next().expect("an id has a line range");
+            let first = after.split('-').next().expect("a start line");
+            first.parse().expect("a number")
+        };
+        bundle
+            .edges
+            .iter()
+            .map(|e| match &e.provenance {
+                EdgeProvenance::AstCall { call_site_line } => (line(&e.from), *call_site_line),
+                other => panic!("not a call: {other:?}"),
+            })
+            .collect()
+    }
+
+    const NOT_LISTED: &str =
+        "1 call(s) from methods, or from functions hidden by another of the same name: not followed";
+
+    #[test]
+    fn callers_do_not_mistake_a_method_for_the_free_function_of_the_same_name() {
+        let (_tmp, idx) = mini(
+            "pub fn c() {}\npub struct S;\nimpl S { pub fn b(&self) { c(); } }\n\
+             pub fn b() {}\npub fn a() { b(); }\n",
+        );
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c"]);
+        assert!(bundle.edges.is_empty(), "{:#?}", bundle.edges);
+        assert_eq!(skips(&bundle), [NOT_LISTED]);
+    }
+
+    #[test]
+    fn callers_tell_a_method_from_a_free_function_on_the_same_line() {
+        let (_tmp, idx) = mini(
+            "pub fn c() {}\npub struct S;\nimpl S { pub fn b(&self) { c(); } } pub fn b() {}\n",
+        );
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c"]);
+        assert_eq!(skips(&bundle), [NOT_LISTED]);
+    }
+
+    #[test]
+    fn callers_do_not_mistake_a_trait_default_method_for_a_free_function() {
+        let (_tmp, idx) = mini(
+            "pub fn c() {}\npub fn b() {}\npub trait T { fn b(&self) { c(); } }\n\
+             pub fn a() { b(); }\n",
+        );
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c"]);
+        assert_eq!(skips(&bundle), [NOT_LISTED]);
+    }
+
+    #[test]
+    fn callers_do_not_mistake_a_nested_function_for_the_free_function_of_the_same_name() {
+        for nested in [
+            "pub fn outer() { fn b() { c(); } b(); }",
+            "pub struct S;\nimpl S { pub fn m(&self) { fn b() { c(); } b(); } }",
+        ] {
+            // Whichever comes first in the file.
+            for lib in [
+                format!("pub fn c() {{}}\npub fn b() {{}}\n{nested}\n"),
+                format!("pub fn c() {{}}\n{nested}\npub fn b() {{}}\n"),
+            ] {
+                let (_tmp, idx) = mini(&lib);
+                let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+                assert_eq!(labels(&bundle), ["c"], "{lib}");
+                assert_eq!(skips(&bundle), [NOT_LISTED], "{lib}");
+            }
+        }
+    }
+
+    #[test]
+    fn callers_keep_the_free_function_when_a_homonym_makes_the_same_call() {
+        let (_tmp, idx) = mini(
+            "pub fn c() {}\npub fn b() {\n    c();\n}\npub struct S;\nimpl S {\n    pub fn b(&self) {\n        c();\n    }\n}\n",
+        );
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c", "b"]);
+        assert_eq!(calls(&bundle), [(2, 3)]);
+        assert_eq!(skips(&bundle), [NOT_LISTED]);
+    }
+
+    #[test]
+    fn callees_leave_out_the_calls_of_a_method_of_the_same_name() {
+        let (_tmp, idx) = mini(
+            "pub fn mine() {}\npub fn theirs() {}\npub fn b() { mine(); }\npub struct S;\n\
+             impl S { pub fn b(&self) { theirs(); } }\npub fn o() { fn b() { theirs(); } b(); }\n",
+        );
+        let bundle = Walker::new(&idx).walk_from_free_fn(
+            "mini::b",
+            WalkStrategy::CalleesTransitive { max_depth: 3 },
+            WalkBudget::default_generous(),
+        );
+        assert_eq!(labels(&bundle), ["b", "mine"]);
+        assert_eq!(calls(&bundle), [(3, 3)]);
+    }
+
+    #[test]
+    fn a_call_to_a_nested_function_does_not_reach_the_free_function_of_the_same_name() {
+        let (_tmp, idx) = mini(
+            "pub fn b() {}\npub fn outer() { fn b() {} b(); { b(); } }\npub fn a() { b(); }\n",
+        );
+        let generous = WalkBudget::default_generous();
+        let bundle = callers(&idx, "mini::b", 3, generous);
+        assert_eq!(labels(&bundle), ["b", "a"]);
+        assert!(skips(&bundle).is_empty(), "{:?}", skips(&bundle));
+
+        let callees = Walker::new(&idx).walk_from_free_fn(
+            "mini::outer",
+            WalkStrategy::CalleesTransitive { max_depth: 3 },
+            generous,
+        );
+        assert_eq!(labels(&callees), ["outer"]);
+        assert_eq!(callees.unresolved_count, 2);
+    }
+
+    #[test]
+    fn a_nested_function_with_a_name_of_its_own_is_still_followed() {
+        let (_tmp, idx) = mini("pub fn c() {}\npub fn outer() { fn n() { c(); } n(); }\n");
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c", "n", "outer"]);
+    }
+
+    #[test]
+    fn callers_say_how_far_they_read_when_the_budget_runs_out_before_the_first_answer() {
+        let (_tmp, idx) = build_index(&[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/mini\"]\n"),
+            (
+                "crates/mini/Cargo.toml",
+                "[package]\nname = \"mini\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            ),
+            ("crates/mini/src/lib.rs", CHAIN),
+            ("crates/mini/src/one.rs", ""),
+            ("crates/mini/src/two.rs", ""),
+        ]);
+        let mut bundle = callers(&idx, "mini::c", 0, WalkBudget::default_generous());
+        bundle.walk_trace.clear();
+        FILES_READ.with(|n| n.set(0));
+        let stop = |_: &mut ContextBundle| FILES_READ.with(|n| n.get()) == 2;
+        let walker = Walker::new(&idx);
+        let table = walker.free_fn_calls_by_name("root", stop, &mut bundle);
+        assert!(table.is_none());
+        assert_eq!(
+            skips(&bundle),
+            ["calls read in 2 of 3 file(s): no caller looked up"]
+        );
+    }
+
+    #[test]
+    fn callers_count_what_was_left_when_the_node_budget_ran_out() {
+        let (_tmp, idx) = mini(
+            "pub fn c() {}\npub fn a() { c(); }\npub fn b() { c(); }\npub fn z() { a(); b(); }\n",
+        );
+        let budget = WalkBudget {
+            max_nodes: 3,
+            ..WalkBudget::default_generous()
+        };
+        let bundle = callers(&idx, "mini::c", 3, budget);
+        assert_eq!(labels(&bundle), ["c", "a", "b"]);
+        assert!(bundle.truncated);
+        assert_eq!(
+            skips(&bundle),
+            ["2 function(s) reached when the budget ran out: their callers may be missing"]
+        );
+    }
+
+    #[test]
+    fn callers_keep_an_ambiguous_call_ambiguous() {
+        // The index maps these three files to the crate root, and two of them
+        // define `c`: the call in the third may reach either.
+        let (_tmp, idx) = build_index(&[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/mini\"]\n"),
+            (
+                "crates/mini/Cargo.toml",
+                "[package]\nname = \"mini\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            ),
+            ("crates/mini/src/lib.rs", "pub fn c() {}\n"),
+            ("crates/mini/src/main.rs", "pub fn c() {}\n"),
+            ("crates/mini/src/mod.rs", "pub fn a() { c(); }\n"),
+        ]);
+        let bundle = callers(&idx, "mini::c", 1, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c", "a"]);
+        let expected = ResolvedOrAmbiguous::Ambiguous {
+            candidates: vec![
+                "fn:mini::c@crates/mini/src/lib.rs#L1-L1".to_string(),
+                "fn:mini::c@crates/mini/src/main.rs#L1-L1".to_string(),
+            ],
+        };
+        let targets: Vec<_> = bundle.edges.iter().map(|e| &e.to).collect();
+        assert_eq!(targets, [&expected]);
+        let traced: Vec<_> = bundle
+            .walk_trace
+            .iter()
+            .filter_map(|s| match &s.action {
+                WalkAction::TraverseEdge { target } => Some(target),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(traced, [&expected]);
+        assert_eq!(bundle.unresolved_count, 1);
+    }
+
+    #[test]
+    fn callers_read_no_file_when_the_budget_or_the_depth_is_zero() {
+        let (_tmp, idx) = mini(CHAIN);
+        let generous = WalkBudget::default_generous();
+        let no_time = WalkBudget {
+            timeout: Duration::ZERO,
+            ..generous
+        };
+        let no_node = WalkBudget {
+            max_nodes: 1,
+            ..generous
+        };
+        let no_edge = WalkBudget {
+            max_edges: 0,
+            ..generous
+        };
+        let stopped = "1 function(s) reached when the budget ran out: their callers may be missing";
+        for (max_depth, budget, truncated, skip) in [
+            (
+                0,
+                generous,
+                false,
+                "1 function(s) at max_depth=0: their own callers were not looked up",
+            ),
+            (3, no_time, true, stopped),
+            (0, no_time, true, stopped),
+            (3, no_node, true, stopped),
+            (3, no_edge, true, stopped),
+        ] {
+            FILES_READ.with(|n| n.set(0));
+            let bundle = callers(&idx, "mini::c", max_depth, budget);
+            let case = format!("depth {max_depth}, {budget:?}");
+            assert_eq!(FILES_READ.with(|n| n.get()), 0, "{case}");
+            assert_eq!(labels(&bundle), ["c"], "{case}");
+            assert_eq!(bundle.truncated, truncated, "{case}");
+            assert_eq!(skips(&bundle), [skip], "{case}");
+        }
     }
 
     #[test]

@@ -90,10 +90,20 @@ pub struct CallEdge {
     /// Name of the enclosing function that performs the call. `"<top-level>"`
     /// is used for calls that occur outside of any function body.
     pub caller: String,
+    /// Byte offset at which the enclosing function starts in the source, `None`
+    /// at top level. A file can hold a free function, a method and a nested
+    /// function of the same name: only the offset tells which one calls.
+    #[serde(default)]
+    pub caller_start_byte: Option<usize>,
     /// Syntactic hint describing the call target. Richer than a bare
     /// string so downstream cross-file resolvers can disambiguate
     /// scoped-path, bare, and method calls without reparsing the source.
     pub callee_hint: CalleeHint,
+    /// Byte offset at which the target starts when a bare call names a function
+    /// nested in a body around the call. Such a function hides any other of the
+    /// same name.
+    #[serde(default)]
+    pub nested_callee_start_byte: Option<usize>,
     /// 1-based source line of the call site.
     pub call_site_line: usize,
     /// Number of distinct call sites merged into this edge. Populated as 1 by
@@ -472,6 +482,9 @@ fn extract_call_graph_impl(source: &str, tree: &Tree) -> Option<CallGraph> {
     // First pass: collect definitions (so callers can be resolved by enclosing
     // function when we see calls).
     let mut defs: Vec<(usize, usize, String)> = Vec::new(); // (start_byte, end_byte, name)
+
+    // Functions nested in a body, with the span of the block that sees them.
+    let mut nested: Vec<(std::ops::Range<usize>, usize, String)> = Vec::new();
     {
         let mut matches = cursor.matches(&query, tree.root_node(), bytes);
         while let Some(m) = matches.next() {
@@ -484,6 +497,13 @@ fn extract_call_graph_impl(source: &str, tree: &Tree) -> Option<CallGraph> {
                     // The parent function_item gives us the enclosing span.
                     if let Some(parent) = cap.node.parent() {
                         defs.push((parent.start_byte(), parent.end_byte(), text.to_string()));
+                        if let Some(block) = parent.parent().filter(|n| n.kind() == "block") {
+                            nested.push((
+                                block.byte_range(),
+                                parent.start_byte(),
+                                text.to_string(),
+                            ));
+                        }
                     }
                     let name: String = text.to_string();
                     if seen_nodes.insert(name.clone()) {
@@ -524,17 +544,27 @@ fn extract_call_graph_impl(source: &str, tree: &Tree) -> Option<CallGraph> {
             }
 
             let call_byte = func_node.start_byte();
-            let caller = defs
+            let enclosing = defs
                 .iter()
                 .filter(|(s, e, _)| *s <= call_byte && call_byte < *e)
-                .min_by_key(|(s, e, _)| e - s)
-                .map(|(_, _, name)| name.clone())
-                .unwrap_or_else(|| "<top-level>".to_string());
+                .min_by_key(|(s, e, _)| e - s);
+            let nested_callee_start_byte = match &hint {
+                CalleeHint::Bare { name } => nested
+                    .iter()
+                    .filter(|(block, _, n)| block.contains(&call_byte) && n == name)
+                    .min_by_key(|(block, _, _)| block.len())
+                    .map(|(_, start, _)| *start),
+                _ => None,
+            };
 
             let line = func_node.start_position().row + 1;
             graph.edges.push(CallEdge {
-                caller,
+                caller: enclosing
+                    .map(|(_, _, name)| name.clone())
+                    .unwrap_or_else(|| "<top-level>".to_string()),
+                caller_start_byte: enclosing.map(|(start, _, _)| *start),
                 callee_hint: hint,
+                nested_callee_start_byte,
                 call_site_line: line,
                 weight: 1,
             });
@@ -974,6 +1004,43 @@ pub struct AstMatch {
 #[cfg(all(test, feature = "semantic"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_call_says_which_of_several_homonyms_makes_it_and_receives_it() {
+        let source = "fn c() {}\nfn f() { c(); }\nstruct S;\nimpl S { fn f(&self) { c(); } }\n\
+                      fn o() { fn c() {} c(); }\nconst X: u8 = c();\n";
+        let graph = extract_call_graph(source).expect("parses");
+        let at = |text: &str| source.find(text);
+        let got: Vec<_> = graph
+            .edges
+            .iter()
+            .map(|e| {
+                (
+                    e.caller.as_str(),
+                    e.caller_start_byte,
+                    e.nested_callee_start_byte,
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("f", at("fn f() {"), None),
+                ("f", at("fn f(&self)"), None),
+                ("o", at("fn o()"), at("fn c() {} c();")),
+                ("<top-level>", None, None),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_call_graph_saved_before_the_offsets_existed_still_loads() {
+        let saved = r#"{"nodes":["f","c"],"edges":[{"caller":"f",
+            "callee_hint":{"kind":"bare","name":"c"},"call_site_line":1,"weight":1}]}"#;
+        let graph: CallGraph = serde_json::from_str(saved).expect("loads");
+        assert_eq!(graph.edges[0].caller_start_byte, None);
+        assert_eq!(graph.edges[0].nested_callee_start_byte, None);
+    }
 
     const SIMPLE: &str = r#"
 fn add(a: i32, b: i32) -> i32 {
