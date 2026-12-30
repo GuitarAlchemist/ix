@@ -10,7 +10,8 @@
 //! - **Caller/callee** walks operate on **free functions only**. Edges
 //!   where the caller is an impl-block method fall back to a best-effort
 //!   bare-name match and may under-count or misattribute. Full
-//!   method-as-caller support is deferred to v2.
+//!   method-as-caller support is deferred to v2. A callers walk counts the
+//!   calls it could not follow and says so in its trace.
 //! - **Git co-change** uses [`ix_code::trajectory::compute_trajectory`]
 //!   internally; the walk can only succeed when the workspace is a git
 //!   working tree. Outside a git working tree the walk returns an empty
@@ -21,10 +22,11 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use ix_code::semantic::{CallEdge, CalleeHint};
 use ix_types::Hexavalent;
 use serde::{Deserialize, Serialize};
 
-use crate::index::{DefSite, ProjectIndex, SymbolKey};
+use crate::index::{DefSite, FileIndex, ProjectIndex, SymbolKey};
 use crate::model::{
     ContextBundle, ContextEdge, ContextNode, EdgeProvenance, FunctionNode, NodeMeta,
     NodeProvenance, ResolvedOrAmbiguous, WalkAction, WalkStep,
@@ -247,70 +249,112 @@ impl<'a> Walker<'a> {
         start: Instant,
         bundle: &mut ContextBundle,
     ) {
-        // Compute the global reverse adjacency: target_fn_id -> Vec<(caller_fn_id, call_site_line)>
-        let reverse = self.build_reverse_adjacency_for_name(root_name);
+        let calls = self.free_fn_calls_by_name();
 
-        // BFS from root outward over reverse edges.
-        let mut frontier: VecDeque<(String, u8)> = VecDeque::new();
-        frontier.push_back((root_id.to_string(), 0));
+        // What the walk leaves out goes in the trace: an incomplete answer must
+        // not read as complete.
+        let mut depth_limited = 0usize;
+        let mut non_free_callers = 0usize;
+        let mut unresolved = 0usize;
+
+        // BFS from root outward over reverse edges. Each node is popped once,
+        // so cycles end and every call is recorded once.
+        let mut frontier: VecDeque<(String, String, u8)> = VecDeque::new();
+        frontier.push_back((root_id.to_string(), root_name.to_string(), 0));
         let mut visited: HashSet<String> = HashSet::new();
         visited.insert(root_id.to_string());
 
-        while let Some((node_id, depth)) = frontier.pop_front() {
+        'walk: while let Some((node_id, node_name, depth)) = frontier.pop_front() {
             if self.budget_exceeded(&budget, start, bundle) {
-                return;
+                break;
             }
             if depth >= max_depth {
+                depth_limited += 1;
                 continue;
             }
-            let Some(callers) = reverse.get(&node_id) else {
-                continue;
-            };
-            for (caller_id, caller_def, caller_name, caller_qualified, line) in callers {
+            for (file_path, file_index, call) in calls.get(node_name.as_str()).into_iter().flatten()
+            {
                 if self.budget_exceeded(&budget, start, bundle) {
-                    return;
+                    break 'walk;
                 }
 
+                let calls_node = match self.resolver.resolve(
+                    &call.callee_hint,
+                    file_path,
+                    &file_index.crate_name,
+                    &file_index.module_path,
+                ) {
+                    ResolvedOrAmbiguous::Resolved { id } => id == node_id,
+                    ResolvedOrAmbiguous::Ambiguous { candidates } => candidates.contains(&node_id),
+                    ResolvedOrAmbiguous::Unresolved { .. } => {
+                        unresolved += 1;
+                        false
+                    }
+                };
+                if !calls_node {
+                    continue;
+                }
+
+                // For MVP, only free-fn callers are handled.
+                let Some(caller_def) = file_index.free_fns.get(&call.caller) else {
+                    non_free_callers += 1;
+                    continue;
+                };
+                let caller_id = caller_def.to_fn_id(&call.caller);
+
                 // Add edge from caller -> current node (a call into the node).
-                let edge = ContextEdge {
+                let target = ResolvedOrAmbiguous::Resolved {
+                    id: node_id.clone(),
+                };
+                bundle.edges.push(ContextEdge {
                     from: caller_id.clone(),
-                    to: ResolvedOrAmbiguous::Resolved {
-                        id: node_id.clone(),
-                    },
+                    to: target.clone(),
                     provenance: EdgeProvenance::AstCall {
-                        call_site_line: *line,
+                        call_site_line: call.call_site_line,
                     },
                     weight: 1.0,
                     belief: Hexavalent::Unknown,
-                };
-                bundle.edges.push(edge);
-                let step_n = bundle.walk_trace.len();
-                bundle.walk_trace.push(WalkStep {
-                    step: step_n,
-                    node_id: caller_id.clone(),
-                    action: WalkAction::TraverseEdge {
-                        target: ResolvedOrAmbiguous::Resolved {
-                            id: node_id.clone(),
-                        },
-                    },
                 });
+                push_step(bundle, &caller_id, WalkAction::TraverseEdge { target });
 
                 if visited.insert(caller_id.clone()) {
-                    let node = function_node_from_def(
-                        caller_def,
-                        caller_name,
-                        caller_qualified,
-                        Hexavalent::Unknown,
+                    let caller_qualified = build_qualified_path(
+                        &file_index.crate_name,
+                        &file_index.module_path,
+                        &call.caller,
                     );
-                    bundle.nodes.push(node);
-                    let step_n = bundle.walk_trace.len();
-                    bundle.walk_trace.push(WalkStep {
-                        step: step_n,
-                        node_id: caller_id.clone(),
-                        action: WalkAction::VisitNode,
-                    });
-                    frontier.push_back((caller_id.clone(), depth + 1));
+                    bundle.nodes.push(function_node_from_def(
+                        caller_def,
+                        &call.caller,
+                        &caller_qualified,
+                        Hexavalent::Unknown,
+                    ));
+                    push_step(bundle, &caller_id, WalkAction::VisitNode);
+                    frontier.push_back((caller_id, call.caller.clone(), depth + 1));
                 }
+            }
+        }
+
+        for (count, what) in [
+            (
+                depth_limited,
+                format!(
+                    "function(s) at max_depth={max_depth}: their own callers were not looked up"
+                ),
+            ),
+            (
+                non_free_callers,
+                "call(s) from methods or nested functions: not followed".to_string(),
+            ),
+            (
+                unresolved,
+                "call(s) to a function of the same name: target not resolved, callers may be missing"
+                    .to_string(),
+            ),
+        ] {
+            if count > 0 {
+                let reason = format!("{count} {what}");
+                push_step(bundle, root_id, WalkAction::BudgetSkip { reason });
             }
         }
     }
@@ -625,69 +669,40 @@ impl<'a> Walker<'a> {
 
     // ── Reverse adjacency ───────────────────────────────────────────────
 
-    /// Build a reverse adjacency scoped to a single target name. We filter
-    /// at edge-emission time so the map stays small; the MVP doesn't need
-    /// a full workspace-wide reverse graph.
+    /// Group every call in the workspace that may reach a free function by the
+    /// bare name of its target. Nothing is resolved here: the walk resolves only
+    /// the calls that carry the name of a node it visits.
     ///
-    /// The value is a list of `(caller_id, caller_def, caller_name,
-    /// caller_qualified, line)` tuples.
-    #[allow(clippy::type_complexity)]
-    fn build_reverse_adjacency_for_name(
-        &self,
-        target_name: &str,
-    ) -> HashMap<String, Vec<(String, DefSite, String, String, usize)>> {
-        let mut out: HashMap<String, Vec<(String, DefSite, String, String, usize)>> =
-            HashMap::new();
+    /// Method calls are left out, since they never resolve to a free function. A
+    /// call through a renamed import (`use a::f as g; g()`) is listed under both
+    /// names.
+    fn free_fn_calls_by_name(&self) -> HashMap<&str, Vec<(&str, &FileIndex, &CallEdge)>> {
+        let mut out: HashMap<&str, Vec<(&str, &FileIndex, &CallEdge)>> = HashMap::new();
 
-        // Sort file entries for deterministic reverse-adjacency construction.
-        // HashMap iteration is per-process stable but not cross-process
-        // stable, and the replay contract demands the latter.
-        let mut file_entries: Vec<(&String, &crate::index::FileIndex)> =
-            self.index.files.iter().collect();
+        // Sort file entries for deterministic construction. HashMap iteration
+        // is per-process stable but not cross-process stable, and the replay
+        // contract demands the latter.
+        let mut file_entries: Vec<(&String, &FileIndex)> = self.index.files.iter().collect();
         file_entries.sort_by(|a, b| a.0.cmp(b.0));
 
         for (file_path, file_index) in file_entries {
             for edge in &file_index.call_graph.edges {
-                // Filter by bare callee name — cheaper than running the
-                // resolver on every edge in the workspace.
-                if edge.callee_hint.name() != target_name {
-                    continue;
-                }
-
-                // Look up the caller's DefSite. For MVP, only free-fn
-                // callers are handled. Methods-as-callers fall through.
-                let Some(caller_def) = file_index.free_fns.get(&edge.caller).cloned() else {
-                    continue;
+                let name = match &edge.callee_hint {
+                    CalleeHint::MethodCall { .. } => continue,
+                    hint => hint.name(),
                 };
-                let caller_name = edge.caller.clone();
-                let caller_qualified = build_qualified_path(
-                    &file_index.crate_name,
-                    &file_index.module_path,
-                    &caller_name,
-                );
-                let caller_id = caller_def.to_fn_id(&caller_name);
-
-                // Resolve to get the target's fn_id. This ensures the
-                // reverse edge is indexed against the right canonical ID.
-                let resolved = self.resolver.resolve(
-                    &edge.callee_hint,
-                    file_path,
-                    &file_index.crate_name,
-                    &file_index.module_path,
-                );
-                let targets: Vec<String> = match resolved {
-                    ResolvedOrAmbiguous::Resolved { id } => vec![id],
-                    ResolvedOrAmbiguous::Ambiguous { candidates } => candidates,
-                    ResolvedOrAmbiguous::Unresolved { .. } => continue,
-                };
-                for t in targets {
-                    out.entry(t).or_default().push((
-                        caller_id.clone(),
-                        caller_def.clone(),
-                        caller_name.clone(),
-                        caller_qualified.clone(),
-                        edge.call_site_line,
-                    ));
+                let entry = (file_path.as_str(), file_index, edge);
+                out.entry(name).or_default().push(entry);
+                if let CalleeHint::Bare { name } = &edge.callee_hint {
+                    if let Some(original) = file_index
+                        .use_aliases
+                        .get(name)
+                        .and_then(|path| path.last())
+                    {
+                        if original != name {
+                            out.entry(original.as_str()).or_default().push(entry);
+                        }
+                    }
                 }
             }
         }
@@ -733,6 +748,15 @@ impl<'a> Walker<'a> {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Append one step to the replayable trace.
+fn push_step(bundle: &mut ContextBundle, node_id: &str, action: WalkAction) {
+    bundle.walk_trace.push(WalkStep {
+        step: bundle.walk_trace.len(),
+        node_id: node_id.to_string(),
+        action,
+    });
+}
 
 fn build_qualified_path(crate_name: &str, module_path: &[String], name: &str) -> String {
     if module_path.is_empty() {
@@ -870,6 +894,133 @@ pub fn consumer() {
             "no edge into jacobi, edges: {:#?}",
             bundle.edges
         );
+    }
+
+    /// Index a one-crate workspace named `mini` whose `lib.rs` is `lib`.
+    fn mini(lib: &str) -> (tempfile::TempDir, ProjectIndex) {
+        build_index(&[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/mini\"]\n"),
+            (
+                "crates/mini/Cargo.toml",
+                "[package]\nname = \"mini\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            ),
+            ("crates/mini/src/lib.rs", lib),
+        ])
+    }
+
+    fn callers(idx: &ProjectIndex, root: &str, max_depth: u8, budget: WalkBudget) -> ContextBundle {
+        Walker::new(idx).walk_from_free_fn(
+            root,
+            WalkStrategy::CallersTransitive { max_depth },
+            budget,
+        )
+    }
+
+    fn labels(bundle: &ContextBundle) -> Vec<&str> {
+        bundle
+            .nodes
+            .iter()
+            .filter_map(|n| match n {
+                ContextNode::Function(f) => Some(f.meta.label.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn skips(bundle: &ContextBundle) -> Vec<&str> {
+        bundle
+            .walk_trace
+            .iter()
+            .filter_map(|s| match &s.action {
+                WalkAction::BudgetSkip { reason } => Some(reason.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    const CHAIN: &str = "pub fn c() {}\npub fn b() { c(); }\npub fn a() { b(); }\n";
+
+    #[test]
+    fn callers_transitive_reaches_the_callers_of_callers() {
+        let (_tmp, idx) = mini(CHAIN);
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c", "b", "a"]);
+        assert_eq!(bundle.edges.len(), 2);
+        assert!(!bundle.truncated);
+        assert!(skips(&bundle).is_empty(), "{:?}", skips(&bundle));
+    }
+
+    #[test]
+    fn callers_transitive_says_when_max_depth_stops_it() {
+        let (_tmp, idx) = mini(CHAIN);
+        let bundle = callers(&idx, "mini::c", 1, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c", "b"]);
+        assert_eq!(
+            skips(&bundle),
+            ["1 function(s) at max_depth=1: their own callers were not looked up"]
+        );
+    }
+
+    #[test]
+    fn callers_transitive_ends_on_cycles_and_records_each_call_once() {
+        let (_tmp, idx) =
+            mini("pub fn a() { b(); }\npub fn b() { c(); b(); }\npub fn c() { a(); }\n");
+        let bundle = callers(&idx, "mini::a", 64, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["a", "c", "b"]);
+        assert_eq!(bundle.edges.len(), 4);
+        assert!(!bundle.truncated);
+    }
+
+    #[test]
+    fn callers_transitive_stops_at_the_node_budget_below_the_first_level() {
+        let (_tmp, idx) = mini(CHAIN);
+        let budget = WalkBudget {
+            max_nodes: 2,
+            ..WalkBudget::default_generous()
+        };
+        let bundle = callers(&idx, "mini::c", 3, budget);
+        assert_eq!(labels(&bundle), ["c", "b"]);
+        assert!(bundle.truncated);
+    }
+
+    #[test]
+    fn callers_transitive_says_which_calls_it_did_not_follow() {
+        let (_tmp, idx) = mini(
+            "pub fn c() {}\npub struct S;\nimpl S { pub fn m(&self) { c(); } }\n\
+             pub fn d() { elsewhere::c(); }\n",
+        );
+        let bundle = callers(&idx, "mini::c", 3, WalkBudget::default_generous());
+        assert_eq!(labels(&bundle), ["c"]);
+        assert_eq!(
+            skips(&bundle),
+            [
+                "1 call(s) from methods or nested functions: not followed",
+                "1 call(s) to a function of the same name: target not resolved, callers may be missing",
+            ]
+        );
+    }
+
+    #[test]
+    fn callers_transitive_follows_a_renamed_import() {
+        let (_tmp, idx) = build_index(&[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/mini\"]\n"),
+            (
+                "crates/mini/Cargo.toml",
+                "[package]\nname = \"mini\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            ),
+            (
+                "crates/mini/src/lib.rs",
+                "pub mod eigen;\nuse crate::eigen::jacobi as j;\npub fn consumer() { j(); }\n",
+            ),
+            ("crates/mini/src/eigen.rs", "pub fn jacobi() {}\n"),
+        ]);
+        let bundle = callers(
+            &idx,
+            "mini::eigen::jacobi",
+            3,
+            WalkBudget::default_generous(),
+        );
+        assert_eq!(labels(&bundle), ["jacobi", "consumer"]);
     }
 
     #[test]
