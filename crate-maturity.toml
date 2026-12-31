@@ -93,6 +93,7 @@ ix-optick-sae             = "internal"
 ix-embedding-diagnostics  = "internal"
 ix-quality-trend          = "internal"
 ix-invariant-coverage     = "internal"
+ix-coverage-shadow        = "internal"  # experiment: Rust coverage counts against an independent worker; off unless a worker is named; no cache
 ix-bracelet               = "internal"
 ga-chatbot                = "internal"
 ix-autoresearch           = "internal"

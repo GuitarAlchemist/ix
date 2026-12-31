@@ -1,0 +1,32 @@
+[package]
+name = "ix-coverage-shadow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Experiment: compare the invariant-coverage counts with an independent worker program. Rust decides; off unless a worker is named; no cache."
+
+[dependencies]
+clap = { workspace = true }
+ix-invariant-coverage = { workspace = true }
+ix-pipeline = { workspace = true }
+ix-registry = { workspace = true }
+ix-types = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[[bin]]
+name = "ix-coverage-shadow"
+
+# Not a worker to use: it plays good and bad workers in the tests.
+[[bin]]
+name = "shadow-test-worker"
+path = "worker/test_worker.rs"
+test = false
+doc = false

@@ -106,6 +106,7 @@ paths = [
   "crates/ix-optick-invariants/*",
   "crates/ix-embedding-diagnostics/*",
   "crates/ix-invariant-coverage/*",
+  "crates/ix-coverage-shadow/*",
   "crates/ix-quality-trend/*",
   "crates/ix-autoresearch/*",
   "crates/ix-code/*",

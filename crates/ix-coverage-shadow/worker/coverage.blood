@@ -1,0 +1,131 @@
+namespace coverage
+
+const PROTOCOLE: str = "ix-cover-v2"
+
+struct Entree { cols: u64, rows: Vec<str> }
+struct Bilan { rows: u64, cols: u64, orphans: u64, gaps: u64, pairs: u64 }
+
+// summary <colonnes> <ligne>… : mêmes règles et même ordre de refus que la v1.
+fn lire(ligne: str) -> Entree fails { Refus } {
+    let t = ligne.split(" ")
+    if t[0] != "summary" { fail Refus { code: "operation" } }
+    if t.len() < 2 || t.len() > 130 { fail Refus { code: "arity" } }
+    let cols = entier(t[1], 0, 64, "columns")?.to_u64()
+    let rows: Vec<str> = []
+    for i in 2..t.len() {
+        if t[i].len() != cols { fail Refus { code: "row" } }
+        let b: [u8] = t[i]
+        for j in 0..cols {
+            if b[j] != 48 && b[j] != 49 { fail Refus { code: "row" } }
+        }
+        rows.push(t[i].clone())
+    }
+    Entree { cols, rows }
+}
+
+fn vide(b: [u8]) -> bool {
+    for x in b { if x == 49 { return false } }
+    true
+}
+
+// Compte comme les trois méthodes de coverage.rs : orphelins, colonnes sans tir, paires non nulles égales.
+fn calculer(e: Entree) -> Bilan {
+    let n = e.rows.len()
+    let orphans: u64 = 0
+    let gaps: u64 = 0
+    let pairs: u64 = 0
+    for i in 0..n {
+        if vide(e.rows[i]) {
+            orphans += 1
+        } else {
+            for k in (i + 1)..n {
+                if e.rows[i] == e.rows[k] { pairs += 1 }
+            }
+        }
+    }
+    for j in 0..e.cols {
+        let any = false
+        for i in 0..n {
+            if e.rows[i].byte(j) == 49 {
+                any = true
+                break
+            }
+        }
+        if !any { gaps += 1 }
+    }
+    Bilan { rows: n, cols: e.cols, orphans, gaps, pairs }
+}
+
+fn ecrire(b: Bilan, mut out: str) {
+    out.push("${b.rows} ${b.cols} ${b.orphans} ${b.gaps} ${b.pairs}")
+}
+
+// ---- trame commune v2 : arguments, UTF-8, lots ----
+
+struct Refus { code: str }
+
+const MAX_OCTETS: u64 = 8388608
+const MAX_LIGNES: u64 = 4096
+
+fn texte(b: std.bytes.Bytes) -> Option<str> {
+    try { Option.Some(b.to_str()?) } catch { std.Malformed { .. } => Option.None }
+}
+
+// Les arguments en octets : `None` si l'un d'eux n'est pas en UTF-8.
+fn arguments() -> Option<Vec<str>> needs { std.sys.Env } {
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while true {
+        let .Some(b) = std.sys.Env.arg_bytes(i) else { return .Some(out) }
+        let .Some(s) = texte(b) else { return .None }
+        out.push(s)
+        i += 1
+    }
+    .Some(out)
+}
+
+// Un entier décimal ASCII canonique : ni signe +, ni zéro de tête, ni -0.
+fn entier(s: str, lo: i64, hi: i64, code: str) -> i64 fails { Refus } {
+    let x = std.num.parse_i64(s) catch { _ => fail Refus { code: code.clone() } }
+    if x < lo || x > hi || "$x" != s { fail Refus { code: code.clone() } }
+    x
+}
+
+// Le texte du lot, sans son dernier saut de ligne.
+fn decoder(brut: std.bytes.Bytes) -> str fails { Refus } {
+    let .Some(s) = texte(brut) else { fail Refus { code: "encoding" } }
+    if s.len() == 0 || !s.ends_with("\n") || s.contains("\r") { fail Refus { code: "frame" } }
+    s[0..s.len() - 1].clone()
+}
+
+fn lot(brut: std.bytes.Bytes) -> str {
+    let s = try { decoder(brut)? } catch { Refus { code } => { return "ERR $code" } }
+    let lignes = s.split("\n")
+    if lignes.len() > MAX_LIGNES { return "ERR frame" }
+    let recs: Vec<Entree> = []
+    for i in 0..lignes.len() {
+        try { recs.push(lire(lignes[i])?) } catch { Refus { code } => { return "ERR $code ${i + 1}" } }
+    }
+    let out = "OK ${recs.len()}"
+    for r in recs {
+        out.push("\n")
+        ecrire(calculer(r), mut out)
+    }
+    out
+}
+
+fn reponse() -> str needs { std.sys.Env, std.sys.Stdio } {
+    let .Some(args) = arguments() else { return "ERR encoding" }
+    if args.len() == 0 || args[0] != PROTOCOLE { return "ERR version" }
+    if args.len() == 1 || (args[1] != "ping" && args[1] != "lot") { return "ERR operation" }
+    if args.len() != 2 { return "ERR arity" }
+    if args[1] == "ping" { return "OK pong" }
+    let brut = std.sys.Stdio.read_all_bytes(MAX_OCTETS) catch { std.sys.IoError { .. } => { return "ERR frame" } }
+    lot(brut)
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let r = reponse()
+    std.sys.Stdio.write_out("$PROTOCOLE $r\n")?
+    if r.starts_with("OK ") { 0 } else { 2 }
+}
