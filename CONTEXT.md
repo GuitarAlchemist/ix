@@ -321,3 +321,11 @@ Existing `ixctl` **probe** semantics above remain unchanged.
 
 See `CLAUDE.md` for the authoritative build/convention/discipline rules
 (Karpathy 4 Rules, Cherny loops, tracer-bullets, the certainty-binding rule).
+
+## Cloud delivery vocabulary
+
+- **Cloud mandate** — one explicit repository/issue-scoped task, with reviewable scope and evidence requirements. A **run** is one execution attempt in GitHub Actions. Acknowledged, blocked, reviewing and completed are different states; unknown is not success. IX #570 is a draft prototype, not live dispatch.
+- **Cloud handoff** — durable issue/PR/run/SHA record of the outcome, tests, unresolved findings and suggested next step. **Wayfinder** reconciles that map across sessions and reveals uncertainty; it is not a new scheduler or an authorization grant.
+- **Deep module** — concentrates behavior behind a small interface, measured by leverage and locality, not code length. A **seam** is the location of a module's interface; an **adapter** satisfies the interface. See Matt Pocock's [codebase-design](https://github.com/mattpocock/skills/tree/main/skills/engineering/codebase-design). Select relevant pinned skills and record actual availability/use on ephemeral runners, rather than assuming user-level plugins are installed.
+- **Mutation testing** — tests challenged by deliberate behavioral changes; killed, survived, uncovered and timeout are distinct outcomes. Rank critical domain invariants above score maximization. **Adversarial review** requires independent counterexamples and evidence, not a second model's approval alone.
+- **Provenance join** — analytical association of records by explicit source identity and Git commit. Missing matches or different references are retained and labeled, never treated as current measurements. DuckDB and IX lenses remain advisory analytics, not authority. See GA #997.
