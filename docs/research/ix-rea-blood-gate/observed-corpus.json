@@ -1,0 +1,474 @@
+{
+  "sourceBlob": "33d4147ad3910a9bec95afebc4aaa88c2005b9ff",
+  "sourceSHA256": "1ec8632cda6aa966012e784e3c687cadd8859bd93c5b0fb56c871ee40e177cd1",
+  "cases": [
+    {
+      "mask": 2,
+      "checks": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 6,
+      "checks": [
+        false,
+        true,
+        true,
+        false,
+        false,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 7,
+      "checks": [
+        true,
+        true,
+        true,
+        false,
+        false,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 10,
+      "checks": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 14,
+      "checks": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 15,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 18,
+      "checks": [
+        false,
+        true,
+        false,
+        false,
+        true,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 22,
+      "checks": [
+        false,
+        true,
+        true,
+        false,
+        true,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 23,
+      "checks": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 26,
+      "checks": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 30,
+      "checks": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 31,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "admissible": true,
+      "exit": 0
+    },
+    {
+      "mask": 32,
+      "checks": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 34,
+      "checks": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 36,
+      "checks": [
+        false,
+        false,
+        true,
+        false,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 37,
+      "checks": [
+        true,
+        false,
+        true,
+        false,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 38,
+      "checks": [
+        false,
+        true,
+        true,
+        false,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 39,
+      "checks": [
+        true,
+        true,
+        true,
+        false,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 40,
+      "checks": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 42,
+      "checks": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 44,
+      "checks": [
+        false,
+        false,
+        true,
+        true,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 45,
+      "checks": [
+        true,
+        false,
+        true,
+        true,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 46,
+      "checks": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 47,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 48,
+      "checks": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 50,
+      "checks": [
+        false,
+        true,
+        false,
+        false,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 52,
+      "checks": [
+        false,
+        false,
+        true,
+        false,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 53,
+      "checks": [
+        true,
+        false,
+        true,
+        false,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 54,
+      "checks": [
+        false,
+        true,
+        true,
+        false,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 55,
+      "checks": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 56,
+      "checks": [
+        false,
+        false,
+        false,
+        true,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 58,
+      "checks": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 60,
+      "checks": [
+        false,
+        false,
+        true,
+        true,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 61,
+      "checks": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 62,
+      "checks": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "admissible": false,
+      "exit": 1
+    },
+    {
+      "mask": 63,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "admissible": true,
+      "exit": 0
+    }
+  ]
+}

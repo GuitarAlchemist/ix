@@ -1,0 +1,48 @@
+# INERT EXAMPLE; not in .github/workflows. Activation requires independent review.
+# Run only when this exact source-only coupon has been reviewed and committed.
+name: Blood evidence predicate native research
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    # Explicit standard runner, not a paid larger runner or ubuntu-latest drift.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    if: github.repository == 'GuitarAlchemist/ix'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify existing toolchain and run research coupon
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH=/usr/bin:/bin
+          test "$(uname -m)" = x86_64
+          grep -qw avx2 /proc/cpuinfo
+          grep -qw bmi2 /proc/cpuinfo
+          command -v clang
+          clang --version
+          major=$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\1/p')
+          test -n "$major" && test "$major" -ge 16
+          getconf GNU_LIBC_VERSION
+          df -h .
+          test "$(df -B1 --output=avail . | tail -1)" -gt 1000000000
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 \
+            -o "$d/blood.tar.gz" \
+            https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+          test "$(stat -c %s "$d/blood.tar.gz")" = 140098080
+          echo "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  $d/blood.tar.gz" | sha256sum -c -
+          mkdir "$d/compiler"
+          tar -xzf "$d/blood.tar.gz" -C "$d/compiler" --no-same-owner --no-same-permissions
+          echo "1b4f8035447afe307ce1c48239579948ddab8b0014e09f44661e7eafd63192de  $d/compiler/blood" | sha256sum -c -
+          "$d/compiler/blood" --version
+          cd docs/research/ix-rea-blood-gate
+          sha256sum -c SHA256SUMS
+          sh replay.sh "$d/compiler/blood" vm
+          sh replay.sh "$d/compiler/blood" native

@@ -1,0 +1,210 @@
+[
+  {
+    "case": "missing-tool-name",
+    "exit": 0,
+    "artifact": true,
+    "admissible": true,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-missing-tool-name",
+    "tools_used": [
+      null
+    ],
+    "paths_read": []
+  },
+  {
+    "case": "null-event",
+    "exit": 1,
+    "artifact": false,
+    "exception": "TypeError: Cannot read properties of null (reading 'type')"
+  },
+  {
+    "case": "open-tool",
+    "exit": 0,
+    "artifact": true,
+    "admissible": true,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-open-tool",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "duplicate-last-empty",
+    "exit": 1,
+    "artifact": true,
+    "admissible": false,
+    "checks": {
+      "answer_nonempty": false,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-duplicate-last-empty",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "duplicate-last-valid",
+    "exit": 0,
+    "artifact": true,
+    "admissible": true,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-duplicate-last-valid",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "meta-run-id-mismatch",
+    "exit": 0,
+    "artifact": true,
+    "admissible": true,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "wrong-id",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "malformed-jsonl",
+    "exit": 1,
+    "artifact": true,
+    "admissible": false,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": false,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-malformed-jsonl",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "missing-dirty-count",
+    "exit": 1,
+    "artifact": true,
+    "admissible": false,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": false,
+      "no_tool_errors": true
+    },
+    "run_id": "held-missing-dirty-count",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "tool-error",
+    "exit": 0,
+    "artifact": true,
+    "admissible": true,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": false
+    },
+    "run_id": "held-tool-error",
+    "tools_used": [
+      "read"
+    ],
+    "paths_read": [
+      "synthetic.txt"
+    ]
+  },
+  {
+    "case": "orphan-tool-end",
+    "exit": 1,
+    "artifact": true,
+    "admissible": false,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": false,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-orphan-tool-end",
+    "tools_used": [],
+    "paths_read": []
+  },
+  {
+    "case": "tool-without-read",
+    "exit": 0,
+    "artifact": true,
+    "admissible": true,
+    "checks": {
+      "answer_nonempty": true,
+      "used_tools": true,
+      "agent_completed": true,
+      "stream_fully_parsed": true,
+      "worktree_unmodified": true,
+      "no_tool_errors": true
+    },
+    "run_id": "held-tool-without-read",
+    "tools_used": [
+      "bash"
+    ],
+    "paths_read": []
+  }
+]

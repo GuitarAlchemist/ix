@@ -1,0 +1,9 @@
+ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+mutant=0 abstract_exit=1 observed_exit=1
+mutant=1 abstract_exit=1 observed_exit=1
+mutant=2 abstract_exit=1 observed_exit=0
+mutant=3 abstract_exit=1 observed_exit=1
+mutant=4 abstract_exit=1 observed_exit=1
+mutant=5 abstract_exit=1 observed_exit=1
+ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+ok: check
