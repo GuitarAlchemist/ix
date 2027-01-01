@@ -1,0 +1,46 @@
+namespace model
+
+// Matched native bitset benchmark: parse/construct fixture vectors before timer.
+// Actual IX Rust HashMap/String implementation is the correctness oracle, not a
+// language speed comparator. Rust benchmark uses identical bounded bitset algorithm.
+fn workload(trans: Vec<u64>, top: Vec<u64>, reps: u64) -> u64 {
+    let checksum: u64 = 0
+    for epoch in 0..reps.black_box() {
+        for raw in trans {
+            let row = raw.black_box()
+            let m = row & 63
+            let a = (row >> 6) & 3
+            let b = (row >> 8) & 3
+            let has = path(m,a,b)
+            let r = add_edge(m,a,b)
+            checksum += r.code * 17 + r.mask * 3 + (if has { 1 } else { 0 })
+        }
+        for raw in top {
+            let row = raw.black_box()
+            checksum += topological(row & 63,(row >> 6) & 7)
+        }
+    }
+    checksum
+}
+
+test "matched hot-loop computation checksum" {
+    let trans = observed_transitions()
+    let top = observed_topological()
+    assert workload(trans,top,0) == 0
+    assert workload(trans,top,1) == 40755
+    assert workload(trans,top,2) == 81510
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let reps = if args.len() > 0 { std.num.parse_u64(args[0]) ?? 0 } else { 0 }
+        if reps > 1000 { return }
+        let trans = observed_transitions()
+        let top = observed_topological()
+        let start = std.perf.now_ns()
+        let checksum = workload(trans,top,reps)
+        let ns = std.perf.now_ns() - start
+        std.sys.Stdio.write_out("${checksum.black_box()} $ns\n")?
+    }
+}
