@@ -1,0 +1,108 @@
+{
+  "schema": "ix-dag-developer-loop/v1",
+  "blood_only": true,
+  "repeats": 1,
+  "summary": {
+    "blood/cold-project/check": {
+      "median_ns": 1239743016,
+      "samples_ns": [
+        1239743016
+      ]
+    },
+    "blood/unchanged-warm/check": {
+      "median_ns": 7328738,
+      "samples_ns": [
+        7328738
+      ]
+    },
+    "blood/first-test-build/test-vm": {
+      "median_ns": 5737569457,
+      "samples_ns": [
+        5737569457
+      ]
+    },
+    "blood/safe-edit-warm/check": {
+      "median_ns": 1360342882,
+      "samples_ns": [
+        1360342882
+      ]
+    },
+    "blood/safe-edit-warm/test-vm": {
+      "median_ns": 7330851384,
+      "samples_ns": [
+        7330851384
+      ]
+    },
+    "blood/restore-warm/check": {
+      "median_ns": 1180396815,
+      "samples_ns": [
+        1180396815
+      ]
+    },
+    "blood/restore-warm/test-vm": {
+      "median_ns": 6185612416,
+      "samples_ns": [
+        6185612416
+      ]
+    }
+  },
+  "samples": [
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "cold-project",
+      "kind": "check",
+      "wall_ns": 1239743016,
+      "tests": null
+    },
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "unchanged-warm",
+      "kind": "check",
+      "wall_ns": 7328738,
+      "tests": null
+    },
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "first-test-build",
+      "kind": "test-vm",
+      "wall_ns": 5737569457,
+      "tests": 3
+    },
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "safe-edit-warm",
+      "kind": "check",
+      "wall_ns": 1360342882,
+      "tests": null
+    },
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "safe-edit-warm",
+      "kind": "test-vm",
+      "wall_ns": 7330851384,
+      "tests": 4
+    },
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "restore-warm",
+      "kind": "check",
+      "wall_ns": 1180396815,
+      "tests": null
+    },
+    {
+      "repeat": 0,
+      "language": "blood",
+      "phase": "restore-warm",
+      "kind": "test-vm",
+      "wall_ns": 6185612416,
+      "tests": 3
+    }
+  ],
+  "limitations": "cold project cache, not SDK install; same dynamic contract and fixtures; check and test are different compiler workloads; first test build follows check, native follows VM; actual tests forced, Cargo incremental enabled; wall includes startup; no whole-IX or agent/model throughput claim"
+}

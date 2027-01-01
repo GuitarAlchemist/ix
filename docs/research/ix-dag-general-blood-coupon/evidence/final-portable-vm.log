@@ -1,0 +1,177 @@
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+mutant-cycle-omitted engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.dynamic chain crosses fixed bitset capacity (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.dynamic chain crosses fixed bitset capacity' --engine vm
+  stack:
+  model:model.dynamic chain crosses fixed bitset capacity
+    local0 = {2 fields}
+    local1 = 0
+    local2 = 130
+    local3 = 130
+    local4 = 130
+    local5 = 129
+    local6 = 129
+    local8 = 0
+    local9 = 129
+    local10 = 129
+    local11 = 129
+    local12 = 128
+    local13 = 128
+    arg27 = str(len=8)
+    arg30 = str(len=8)
+    arg31 = str(len=8)
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local1 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=0 failed=3 skipped=0 refused=0
+mutant-duplicate-edge-pushed engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 2 != 1
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed: 7 != 6
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local1 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-duplicate-edge-rejected engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local1 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-duplicate-node-pushed engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local1 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-missing-from-wrong-id engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-reflexivity-lost engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed: false != true
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-self-misclassified engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local0 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+mutant-topo-last-ready engine=vm exit=1
+query-v2 test scope=workspace
+model.UTF-8 exact IDs, error payload and insertion order (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.UTF-8 exact IDs, error payload and insertion order' --engine vm
+  stack:
+  model:model.UTF-8 exact IDs, error payload and insertion order
+  entry.report
+    idx = 0
+model.generated dynamic DAG operation corpus (depth 0, Direct) vm
+  fail cases=1: assertion_failed
+  rerun: blood test 'model.generated dynamic DAG operation corpus' --engine vm
+  stack:
+  model:model.generated dynamic DAG operation corpus
+    local1 = {2 fields}
+  entry.report
+    idx = 0
+listed=0 picked=3 executed=3 passed=1 failed=2 skipped=0 refused=0
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+ok: check
