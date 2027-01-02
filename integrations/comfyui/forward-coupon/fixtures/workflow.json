@@ -1,0 +1,9 @@
+{
+ "1":{"class_type":"FixtureModel","inputs":{"model":"fixture-only"}},
+ "2":{"class_type":"FixtureText","inputs":{"prompt":"Synthetic fixture only; no generative model"}},
+ "3":{"class_type":"FixtureLatent","inputs":{"width":64,"height":64,"seconds":2.0,"fps":12.5,"batch_size":1}},
+ "4":{"class_type":"FixtureSampler","inputs":{"model":["1",0],"positive":["2",0],"latent_image":["3",0],"seed":42,"steps":2}},
+ "5":{"class_type":"FixtureDecode","inputs":{"samples":["4",0]}},
+ "6":{"class_type":"FixtureVideo","inputs":{"images":["5",0],"fps":["5",2]}},
+ "7":{"class_type":"FixtureSave","inputs":{"video":["6",0],"filename_prefix":"fixture"}}
+}

@@ -1,0 +1,16 @@
+[package]
+name = "ix-comfy-resource-gate"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ix-pipeline = { path = "../../../crates/ix-pipeline" }
+ix-approval = { path = "../../../crates/ix-approval" }
+ix-agent-core = { path = "../../../crates/ix-agent-core" }

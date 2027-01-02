@@ -158,3 +158,42 @@ class IXKnotControl:
         line, deep, summary = self.images(knot, width, height)
         text = json.dumps(summary, ensure_ascii=False)
         return {"ui": {"text": [text]}, "result": (to_image(line), to_image(deep), text)}
+
+
+class IXPipeline:
+    """Run one allowlisted, fully validated, numeric IX analysis DAG; never arbitrary MCP tools."""
+
+    CATEGORY = "IX/analysis"
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("results_json", "receipt_json")
+    FUNCTION = "analyze"
+    OUTPUT_NODE = True
+    DESCRIPTION = "Fixed stats-spread-v1 pipeline: IX statistics, then distance from extremes to mean. Finite JSON array, 1–1024 values; validated before execution."
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"samples_json": ("STRING", {"default": "[1, 2, 3, 4]", "multiline": True})}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, samples_json=None):
+        # A connected STRING has no literal yet; the execution entry point checks it.
+        if samples_json is None:
+            return True
+        from .pipeline_bridge import _parse_samples
+        try:
+            _parse_samples(samples_json)
+        except ValueError as exc:
+            return str(exc)
+        return True
+
+    @classmethod
+    def IS_CHANGED(cls, samples_json):
+        # Always compute fresh evidence; pure read-only steps can safely be repeated.
+        return float("nan")
+
+    def analyze(self, samples_json):
+        from .pipeline_bridge import canonical_bytes, stats_pipeline
+        results, receipt = stats_pipeline(samples_json)
+        result_text = canonical_bytes(results).decode("utf-8")
+        receipt_text = canonical_bytes(receipt).decode("utf-8")
+        return {"ui": {"text": [result_text, receipt_text]}, "result": (result_text, receipt_text)}

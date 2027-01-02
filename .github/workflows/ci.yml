@@ -506,6 +506,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 2
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
@@ -529,6 +530,67 @@ jobs:
 
       - name: Pack tests
         run: python -m unittest discover -s integrations/comfyui/tests -v
+
+      # Run the heavier standalone contracts only when this integration or its
+      # CI definition changed. On shallow/missing base fail open to testing.
+      - name: Detect experimental ComfyUI contract changes
+        id: comfy_contract_changes
+        shell: bash
+        env:
+          PUSH_BASE: ${{ github.event.before }}
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          base=""
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            base="$PUSH_BASE"
+          elif [[ "$GITHUB_EVENT_NAME" == "merge_group" ]]; then
+            base="$MERGE_BASE"
+          else
+            base="$(git rev-parse HEAD^1 2>/dev/null || true)"
+          fi
+          if [[ -n "$base" ]] && git cat-file -e "$base^{commit}" 2>/dev/null && git diff --quiet "$base" HEAD -- integrations/comfyui .github/workflows/ci.yml; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.comfy_contract_changes.outputs.run == 'true'
+        with:
+          node-version: '24'
+
+      - name: Experimental ComfyUI contracts (synthetic/read-only)
+        if: steps.comfy_contract_changes.outputs.run == 'true'
+        shell: bash
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+          CARGO_PROFILE_DEV_DEBUG: 0
+          CARGO_INCREMENTAL: 0
+          IX_FORWARD_BIN: ${{ github.workspace }}/target/debug/ix-comfy-forward-coupon
+          IX_IMPORTER_BIN: ${{ github.workspace }}/target/debug/ix-comfy-importer
+          IX_IR_BIN: ${{ github.workspace }}/target/debug/ix-graph-ir
+          IX_COMFY_RESOURCE_GATE_BIN: ${{ github.workspace }}/target/debug/ix-comfy-resource-gate
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          cargo build --locked --manifest-path integrations/comfyui/forward-coupon/Cargo.toml
+          if "$IX_FORWARD_BIN" fixture 2> fixture-refusal.txt; then
+            echo "Default build unexpectedly accepts fixture command" >&2
+            exit 1
+          fi
+          grep -F "live submission unsupported" fixture-refusal.txt
+          rm fixture-refusal.txt
+          cargo build --locked --manifest-path integrations/comfyui/forward-coupon/Cargo.toml --features fixture-http
+          python integrations/comfyui/forward-coupon/test_bridge.py
+          python integrations/comfyui/forward-coupon/test_cpu_coupon.py
+          cargo build --locked --manifest-path integrations/comfyui/graph-contract/Cargo.toml
+          python integrations/comfyui/graph-contract/tests/test_importer.py
+          python integrations/comfyui/graph-contract/tests/test_ir.py
+          cargo build --locked --manifest-path integrations/comfyui/resource-gate/Cargo.toml
+          python integrations/comfyui/resource-gate/test_gate.py
+          (cd integrations/comfyui/variant-evaluator && node test.mjs && node cli.test.mjs)
 
   # The one check to require on main. It always runs, and it is green only when every job
   # above succeeded, or was skipped for a reason this workflow gives: nothing to read

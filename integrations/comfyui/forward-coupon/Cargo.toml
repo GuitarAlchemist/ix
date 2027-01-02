@@ -1,0 +1,14 @@
+[package]
+name = "ix-comfy-forward-coupon"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[workspace]
+[features]
+default = []
+fixture-http = []
+[dependencies]
+ix-pipeline = { path = "../../../crates/ix-pipeline" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+serde = "1"

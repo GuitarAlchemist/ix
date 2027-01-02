@@ -1,0 +1,8 @@
+{
+  "1": {
+    "class_type": "IXPipeline",
+    "inputs": {
+      "samples_json": "[1,2,3,4]"
+    }
+  }
+}
