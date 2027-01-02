@@ -60,7 +60,7 @@ silicon et n'est ni signée ni notarisée.
 
 ## Ce que le paquet fait et ne fait pas
 
-- Il n'exécute que `ix_comfyui/bin/ix-mcp`, seulement tant que son empreinte
+- Le pont historique des nœuds de dessin n'exécute que `ix_comfyui/bin/ix-mcp`, seulement tant que son empreinte
   correspond, et seulement les outils `ix_spectrogram`, `ix_braid` et
   `ix_knot`. Aucune entrée de nœud n'est un chemin, un exécutable ou un nom
   d'outil.
@@ -85,3 +85,32 @@ La CI exécute exactement ceci (le job `comfyui-pack`). Les tests des types
 propres à ComfyUI — `AUDIO` en entrée, `IMAGE` en sortie — exigent torch et
 sont ignorés sans lui ; lancez-les avec le Python de ComfyUI pour les couvrir
 aussi.
+
+## Nœud de pipeline IX borné (prototype R01)
+
+`IXPipeline` accepte seulement un tableau JSON de 1 à 1 024 nombres finis
+(±1e9, 32 Kio). Aucun nom de pipeline libre, outil, chemin ni exécutable.
+Il construit le DAG fixe `stats-spread-v1` : `ix_stats` suivi de
+`ix_distance`, dont les entrées dépendent des extrema/moyenne du
+premier nœud. Le moteur Rust calcule, Python valide les contrats.
+
+Trois appels MCP locaux avec le binaire vérifié : catalogue, validation,
+exécution. Les deux étapes internes doivent être Tier 1 et vérifiées
+par le middleware ; aucun cache. L'exécution externe est un orchestrateur
+Tier 2 ; la forme fixe exclut les noms d'actifs qui pourraient écrire
+dans son cache. Le nœud retourne les résultats et un reçu JSON avec
+empreintes et provenance IX, limite 30 s, aucune relance automatique.
+Voir [les détails et l'exemple d'API](README.md#fixed-ix-pipeline-node-r01-prototype).
+Le test CPU utilise directement le nœud et le véritable `ix-mcp`, sans
+démarrer ComfyUI ni la RTX ni installer sur le PC.
+
+
+## Contrats expérimentaux R02–R04
+
+Voir [la conception](DESIGN.md) et [la feuille de route](ROADMAP.md).
+Les outils autonomes `forward-coupon`, `graph-contract`,
+`resource-gate` et `variant-evaluator` permettent l'analyse,
+la vérification et la comparaison, sans déclencher de nouveau calcul.
+L'envoi HTTP n'existe que dans la fonctionnalité de test synthétique
+`fixture-http`, désactivée par défaut. Aucun backend actif ni
+promotion automatique; aucun résultat ou reçu privé n'est publié.

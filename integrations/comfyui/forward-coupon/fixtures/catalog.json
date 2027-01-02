@@ -1,0 +1,9 @@
+{
+ "FixtureModel":{"input":{"required":{"model":[["fixture-only"]]}},"output":["FIXTURE_MODEL"]},
+ "FixtureText":{"input":{"required":{"prompt":["STRING"]}},"output":["FIXTURE_COND"]},
+ "FixtureLatent":{"input":{"required":{"width":["INT",{"min":16,"max":640}],"height":["INT",{"min":16,"max":352}],"seconds":["FLOAT",{"min":2,"max":2}],"fps":["FLOAT"],"batch_size":["INT"]}},"output":["FIXTURE_LATENT"]},
+ "FixtureSampler":{"input":{"required":{"model":["FIXTURE_MODEL"],"positive":["FIXTURE_COND"],"latent_image":["FIXTURE_LATENT"],"seed":["INT"],"steps":["INT",{"min":2,"max":2}]}},"output":["FIXTURE_SAMPLES","STRING"]},
+ "FixtureDecode":{"input":{"required":{"samples":["FIXTURE_SAMPLES"]}},"output":["IMAGE","AUDIO","FLOAT"]},
+ "FixtureVideo":{"input":{"required":{"images":["IMAGE"],"fps":["FLOAT"]}},"output":["VIDEO"]},
+ "FixtureSave":{"input":{"required":{"video":["VIDEO"],"filename_prefix":["STRING"]}},"output":["VIDEO"]}
+}

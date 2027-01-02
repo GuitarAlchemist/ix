@@ -1,0 +1,16 @@
+[package]
+name = "ix-comfy-graph-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+ix-pipeline = { path = "../../../crates/ix-pipeline" }
+ix-registry = { path = "../../../crates/ix-registry" }
+ix-agent = { path = "../../../crates/ix-agent" }
+serde_json = "1"
+serde_yaml = "0.9"
+serde = "1"
+sha2 = "0.10"
